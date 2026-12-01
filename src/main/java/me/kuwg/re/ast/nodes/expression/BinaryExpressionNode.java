@@ -69,7 +69,17 @@ public class BinaryExpressionNode extends ValueNode {
 
     @Override
     public boolean isConstant(final CompilationContext cctx) {
-        return left.isConstant(cctx) && right.isConstant(cctx);
+        if (!left.isConstant(cctx) || !right.isConstant(cctx)) {
+            return false;
+        }
+
+        var lc = left.clone();
+        var rc = right.clone();
+
+        lc.compileAndGet(cctx);
+        rc.compileAndGet(cctx);
+
+        return !(lc.getType() == BuiltinTypes.STR.getType() || rc.getType() == BuiltinTypes.STR.getType());
     }
 
     @Override

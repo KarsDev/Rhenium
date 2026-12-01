@@ -5,6 +5,7 @@ import me.kuwg.re.compiler.CompilationContext;
 import me.kuwg.re.type.TypeRef;
 import me.kuwg.re.type.builtin.BuiltinTypes;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -27,12 +28,14 @@ public class StringNode extends ValueNode {
         }
     }
 
-    private void ensureDeclared(CompilationContext cctx) {
-        if (cctx.declareOnce(globalName)) {
-            String escaped = escapeForLLVM(value);
-            int length = value.length() + 1;
+    private int byteLength() {
+        return value.getBytes(StandardCharsets.UTF_8).length + 1; // null terminator
+    }
 
-            cctx.declare(globalName + " = private unnamed_addr constant [" + length + " x i8] c\"" + escaped + "\\00\"");
+    private void ensureDeclared(final CompilationContext cctx) {
+        if (cctx.declareOnce(globalName)) {
+            cctx.declare(globalName + " = private unnamed_addr constant [" + byteLength()
+                    + " x i8] c\"" + escapeForLLVM(value) + "\\00\"");
         }
     }
 
@@ -40,12 +43,24 @@ public class StringNode extends ValueNode {
     public String compileAndGet(final CompilationContext cctx) {
         ensureDeclared(cctx);
 
-        int length = value.length() + 1;
-
+        String arrayType = "[" + byteLength() + " x i8]";
         String reg = cctx.nextRegister();
-        cctx.emit(reg + " = getelementptr inbounds [" + length + " x i8], [" + length + " x i8]* " + globalName + ", i32 0, i32 0");
+        cctx.emit(reg + " = getelementptr inbounds " + arrayType + ", " + arrayType + "* " + globalName + ", i32 0, i32 0");
 
         return reg;
+    }
+
+    @Override
+    public boolean isConstant(final CompilationContext cctx) {
+        return true;
+    }
+
+    @Override
+    public String compileToConstant(final CompilationContext cctx) {
+        ensureDeclared(cctx);
+
+        String arrayType = "[" + byteLength() + " x i8]";
+        return "getelementptr inbounds (" + arrayType + ", " + arrayType + "* " + globalName + ", i32 0, i32 0)";
     }
 
     @Override
@@ -55,20 +70,12 @@ public class StringNode extends ValueNode {
 
     private String escapeForLLVM(String s) {
         StringBuilder sb = new StringBuilder();
-        for (char c : s.toCharArray()) {
-            switch (c) {
-                case '\n' -> sb.append("\\0A");
-                case '\r' -> sb.append("\\0D");
-                case '\t' -> sb.append("\\09");
-                case '\"' -> sb.append("\\22");
-                case '\\' -> sb.append("\\5C");
-                default -> {
-                    if (c < 32 || c > 126) {
-                        sb.append(String.format("\\%02X", (int) c));
-                    } else {
-                        sb.append(c);
-                    }
-                }
+        for (byte b : s.getBytes(StandardCharsets.UTF_8)) {
+            int c = b & 0xFF;
+            if (c < 32 || c > 126 || c == '"' || c == '\\') {
+                sb.append(String.format("\\%02X", c));
+            } else {
+                sb.append((char) c);
             }
         }
         return sb.toString();
