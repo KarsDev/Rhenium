@@ -3268,9 +3268,14 @@ static FILE* openFileUtf8(const char* path)
     if (!wide)
         return nullptr;
 
-    FILE* f = _wfopen(wide, L"rb");
+    FILE* f = nullptr;
+    errno_t err = _wfopen_s(&f, wide, L"rb");
 
     std::free(wide);
+
+    if (err != 0)
+        return nullptr;
+
     return f;
 #else
     return std::fopen(path, "rb");
