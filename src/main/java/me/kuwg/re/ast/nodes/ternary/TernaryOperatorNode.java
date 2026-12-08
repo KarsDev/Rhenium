@@ -67,7 +67,7 @@ public class TernaryOperatorNode extends ValueNode {
         cctx.pushIndent();
         String thenReg = thenExpr.compileAndGet(cctx);
         var thenType = thenExpr.getType();
-        String thenEnd = cctx.currentLabel();          // block we actually finished in
+        String thenEnd = cctx.currentLabel();
         cctx.emit("br label %" + mergeLabel);
         cctx.popIndent();
 
@@ -75,7 +75,7 @@ public class TernaryOperatorNode extends ValueNode {
         cctx.pushIndent();
         String elseReg = elseExpr.compileAndGet(cctx);
         var elseType = elseExpr.getType();
-        String elseEnd = cctx.currentLabel();          // block we actually finished in
+        String elseEnd = cctx.currentLabel();
         cctx.emit("br label %" + mergeLabel);
         cctx.popIndent();
 
