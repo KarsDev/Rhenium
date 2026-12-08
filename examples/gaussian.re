@@ -1,12 +1,11 @@
 using graphics
-using clock.time
 using math.math
 using random.random
 using console
 
 /*
- Gaussian viewer: 
- Draws samples from a normal distribution using random module into a live histogram, with the theoretical bell curve overlaid
+ Gaussian viewer:
+ Draws samples from a normal distribution using random modle into a live histogram, with the theoretical bell curve overlaid
 */
 func main() -> int:
     Console::initConsole()
@@ -63,6 +62,8 @@ func main() -> int:
             sigma = sigma - 0.02
             changed = true
         if isKeyPressed(Keys::KEY_R):
+            mu = 0.0
+            sigma = 1.0
             changed = true
 
         if sigma < 0.2:
@@ -144,20 +145,29 @@ func main() -> int:
             if h > 0:
                 fillScreenRect(screen, plotX + i * binPx, baseY - h, binPx - 1, h)
 
-        // theoretical curve
+        // theoretical Gaussian curve
         setScreenColor(screen, 255, 120, 80, 255)
+
         prevX: mut = plotX
         prevY: mut = baseY
+
         for k in range(181):
             px = k * 4
+
             x = rangeLo + cast<double>(px) / cast<double>(plotW) * (rangeHi - rangeLo)
+
             d = (x - mu) / sigma
+
             pdf = Math::exp(-0.5 * d * d) / (sigma * sqrtTwoPi)
+
             expected = cast<double>(total) * binValueWidth * pdf
+
             cy = baseY - cast<int>(expected * scale)
             cx = plotX + px
+
             if k > 0:
                 drawScreenLine(screen, prevX, prevY, cx, cy)
+
             prevX = cx
             prevY = cy
 
