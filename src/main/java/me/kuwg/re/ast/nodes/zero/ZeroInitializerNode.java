@@ -15,8 +15,18 @@ public class ZeroInitializerNode extends ValueNode {
 
     @Override
     public String compileAndGet(final CompilationContext cctx) {
+        return compileToConstant(cctx);
+    }
+
+    @Override
+    public String compileToConstant(final CompilationContext cctx) {
         if (type == null) return new RZeroInitializerTypeRequired(fileName, line).raise();
         return type.getZeroValue();
+    }
+
+    @Override
+    public boolean isConstant(final CompilationContext cctx) {
+        return true;
     }
 
     @Override
