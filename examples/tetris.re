@@ -3,6 +3,7 @@ using clock
 using collections.list
 using math
 using random.random
+using console
 
 namespace Config:
     global COLS = 10
@@ -368,6 +369,8 @@ impl Tetris:
 
 
 func main() -> int:
+    Console::initConsole()
+    Console::hide()
     screen = createScreen(Config::WIN_W, Config::WIN_H, "Tetris")
     game = init Tetris(screen)
 

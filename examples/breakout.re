@@ -2,8 +2,12 @@ using graphics
 using graphics.keys
 using clock.time
 using collections.list
+using console
 
 func main() -> int:
+    Console::initConsole()
+    Console::hide()
+
     width = 800
     height = 600
 

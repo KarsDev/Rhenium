@@ -3,9 +3,12 @@ using graphics.keys
 using clock.time
 using collections.list
 using random.random
-
+using console
 
 func main() -> int:
+    Console::initConsole()
+    Console::hide()
+
     width = 800
     height = 600
 

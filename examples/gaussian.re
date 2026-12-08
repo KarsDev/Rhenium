@@ -2,12 +2,16 @@ using graphics
 using clock.time
 using math.math
 using random.random
+using console
 
 /*
  Gaussian viewer: 
- Draws samples from a normal distribution using random moudle into a live histogram, with the theoretical bell curve overlaid
+ Draws samples from a normal distribution using random module into a live histogram, with the theoretical bell curve overlaid
 */
 func main() -> int:
+    Console::initConsole()
+    Console::hide()
+
     width = 800
     height = 600
 
