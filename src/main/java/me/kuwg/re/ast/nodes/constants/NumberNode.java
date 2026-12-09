@@ -122,11 +122,9 @@ public class NumberNode extends ConstantNode {
 
     @Override
     public String compileToConstant(final CompilationContext cctx) {
-        if (value instanceof Float || value instanceof Double)
-            return String.format("0x%016X", Double.doubleToRawLongBits(value.doubleValue()));
-
         return value.toString();
     }
+
 
     @Override
     public String compileAndGet(final CompilationContext cctx) {
