@@ -1218,24 +1218,40 @@ public final class ASTParser {
                     fieldName = identifier();
                 }
 
-                if (matchAndConsume(OPERATOR, "<")) {
+                if (match(OPERATOR, "<")) {
+                    int preGeneric = tokenIndex;
+                    consume();
+
                     List<TypeRef> genTypes = new ArrayList<>();
+                    boolean validGeneric = true;
 
                     if (!match(OPERATOR, ">")) {
-                        do {
-                            genTypes.add(parseType(false));
-                        } while (matchAndConsume(DIVIDER, ","));
+                        Optional<TypeRef> first = parseOptionalType();
+                        if (first.isPresent()) {
+                            genTypes.add(first.get());
+                            while (matchAndConsume(DIVIDER, ",")) {
+                                Optional<TypeRef> t = parseOptionalType();
+                                if (t.isEmpty()) {
+                                    validGeneric = false;
+                                    break;
+                                }
+                                genTypes.add(t.get());
+                            }
+                        } else {
+                            validGeneric = false;
+                        }
                     }
 
-                    if (!matchAndConsume(OPERATOR, ">")) {
-                        return new RParserError("Expected '>' for generic function declaration", fileName, line).raise();
+                    if (validGeneric && matchAndConsume(OPERATOR, ">") && match(DIVIDER, "(")) {
+                        var params = parseParamsCall();
+                        var inner = new GenericFunctionCallNode(fileName, line, fieldName, genTypes, params);
+
+                        node = new NamespaceCallNode(fileName, line, ns.toString(), inner);
+                        continue;
                     }
 
-                    var params = parseParamsCall();
-                    var inner = new GenericFunctionCallNode(fileName, line, fieldName, genTypes, params);
 
-                    node = new NamespaceCallNode(fileName, line, ns.toString(), inner);
-                    continue;
+                    tokenIndex = preGeneric;
                 }
 
                 if (!match(DIVIDER, "(")) {
