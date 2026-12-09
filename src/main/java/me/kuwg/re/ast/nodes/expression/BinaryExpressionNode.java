@@ -76,8 +76,13 @@ public class BinaryExpressionNode extends ValueNode {
         var lc = left.clone();
         var rc = right.clone();
 
-        lc.compileAndGet(cctx);
-        rc.compileAndGet(cctx);
+        cctx.pushFunctionBody();
+        try {
+            lc.compileAndGet(cctx);
+            rc.compileAndGet(cctx);
+        } finally {
+            cctx.popFunctionBody();
+        }
 
         return !(lc.getType() == BuiltinTypes.STR.getType() || rc.getType() == BuiltinTypes.STR.getType());
     }
