@@ -5,6 +5,7 @@ using random.random
 using collections.list
 using math
 using console
+using audio
 
 namespace Config:
     // difficulty
@@ -70,6 +71,11 @@ namespace Config:
     global LANE_SLICE = 4      // height of one lane dash slice in pixels
     global STARS = 40
     global BUILDINGS = 20
+
+    // music
+    global MUSIC_FILE = "dodge3d_audio.wav"
+    global MUSIC_VOLUME = 70        // percent
+    global CRASH_VOLUME = 25        // percent, while the crash screen is up
 
     // screen
     global FPS = 30
@@ -615,6 +621,9 @@ func main() -> int:
 
     screen = createScreen(width, height, "Dodge 3D")
     rng = init Random()
+    
+    music = loadSound(Config::MUSIC_FILE)
+    musicVoice = playSoundEx(music, Config::MUSIC_VOLUME, 0, true)
 
     // sky top, sky glow, fog, shoulder A, shoulder B, road A, road B, skyline, moon
     colors = init List<int>(Config::THEMES * Config::SLOTS)
@@ -822,6 +831,7 @@ func main() -> int:
                         else if solidHit:
                             alive = false
                             shake = 24
+                            setVoiceVolume(musicVoice, Config::CRASH_VOLUME)
 
             if alive and not passed and depths.get(front) <= Config::PASSED_Z:
                 passed = true
@@ -870,6 +880,7 @@ func main() -> int:
             alive = true
             unducked = false
             jumpUsed = false
+            setVoiceVolume(musicVoice, Config::MUSIC_VOLUME)
 
         // the camera shakes after a crash
         if shake > 0:
@@ -985,4 +996,6 @@ func main() -> int:
         if nextTick < now:
             nextTick = now + Config::TIME_PER_FRAME
 
+    freeSound(music)
+    shutdownAudio()
     return 0
