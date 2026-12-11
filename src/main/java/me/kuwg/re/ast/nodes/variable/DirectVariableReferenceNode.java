@@ -74,7 +74,9 @@ public class DirectVariableReferenceNode extends VariableReference {
     @Override
     public String compileToConstant(final CompilationContext cctx) {
         if (!isConstant(cctx)) super.compileToConstant(cctx);
-        return Objects.requireNonNull(cctx.getVariable(name)).constantValue();
+        var variable = Objects.requireNonNull(cctx.getVariable(name));
+        setType(variable.type());
+        return variable.constantValue();
     }
 
     @Override
