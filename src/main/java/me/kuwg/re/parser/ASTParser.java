@@ -230,7 +230,13 @@ public final class ASTParser {
         }
 
         if (matchAndConsume(KEYWORD, "is")) {
-            left = new IsNode(fileName, line(), left, parseType(false));
+            if (matchAndConsume(OPERATOR, "not")) {
+                TypeRef type = parseType(false);
+                return new BinaryExpressionNode(line(), fileName, new IsNode(fileName, line(), left, type),
+                        EqualsBO.INSTANCE, new BooleanNode(fileName, line(), false));
+            }
+            TypeRef type = parseType(false);
+            return new IsNode(fileName, line(), left, type);
         }
 
         if (matchAndConsume(KEYWORD, "if")) return parseTernaryOperator(left);
