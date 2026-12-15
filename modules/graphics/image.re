@@ -16,7 +16,7 @@ impl Image:
         this.m_pixels = init List<Color>(width * height)
     
     func setPixel(x: int, y: int, color: Color):
-        m_pixels.insert(y *  this.m_width + x, color)
+        m_pixels.set(y *  this.m_width + x, color)
     
     func savePPM(fileName: str):
         file = init File(fileName)
