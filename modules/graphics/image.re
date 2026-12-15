@@ -14,7 +14,10 @@ impl Image:
         this.m_width = width
         this.m_height = height
         this.m_pixels = init List<Color>(width * height)
-    
+        blank = init Color(0.0, 0.0, 0.0)
+        for i in range(width * height):
+            this.m_pixels.add(blank)
+            
     func setPixel(x: int, y: int, color: Color):
         m_pixels.set(y *  this.m_width + x, color)
     
