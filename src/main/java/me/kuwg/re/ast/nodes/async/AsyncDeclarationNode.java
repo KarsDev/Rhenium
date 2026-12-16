@@ -55,19 +55,29 @@ public class AsyncDeclarationNode extends ValueNode {
         cctx.declare("define i8* @" + wrapperName + "() {");
         cctx.declare("entry:");
 
-        final String val = cctx.nextRegister();
-        cctx.declare("  " + val + " = call " + returnType.getLLVMName() + " @" + innerFn.getLLVMName() + "()");
+        if (returnType == BuiltinTypes.NONE.getType()) {
+            cctx.declare("  call void @" + innerFn.getLLVMName() + "()");
+            cctx.declare("  ret i8* null");
+        } else {
+            final String val = cctx.nextRegister();
 
-        final long size = returnType.getSize();
-        final String mem = cctx.nextRegister();
-        cctx.declare("  " + mem + " = call i8* @malloc(i64 " + size + ")");
+            cctx.declare("  " + val + " = call "
+                    + returnType.getLLVMName()
+                    + " @" + innerFn.getLLVMName() + "()");
 
-        final String casted = cctx.nextRegister();
-        cctx.declare("  " + casted + " = bitcast i8* " + mem + " to " + toPtr(returnType.getLLVMName()));
+            final long size = returnType.getSize();
+            final String mem = cctx.nextRegister();
 
-        cctx.declare("  store " + returnType.getLLVMName() + " " + val + ", " + toPtr(returnType.getLLVMName()) + casted);
+            cctx.declare("  " + mem + " = call i8* @malloc(i64 " + size + ")");
 
-        cctx.declare("  ret i8* " + mem);
+            final String casted = cctx.nextRegister();
+
+            cctx.declare("  " + casted + " = bitcast i8* " + mem  + " to " + toPtr(returnType.getLLVMName()));
+
+            cctx.declare("  store " + returnType.getLLVMName() + " " + val + ", " + toPtr(returnType.getLLVMName()) + " " + casted);
+
+            cctx.declare("  ret i8* " + mem);
+        }
         cctx.declare("}");
 
         cctx.addIR("declare i8* @rhenium_spawn(i8*)");
