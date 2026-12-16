@@ -41,6 +41,7 @@ impl Thread:
 
     // Destroys the thread
     // This is automatically called in the destructor
+    // Don't call this unless you know what you're doing
     _Builtin func destroy() -> none = """
         ; 1. Load the 'handle' field.
         %handle_ptr = getelementptr %struct.Thread, %struct.Thread* %self, i32 0, i32 0
