@@ -39,7 +39,8 @@ impl Thread:
         ret i8* %result
     """
 
-    // Destroys the thread, call this to not have code leaks
+    // Destroys the thread
+    // This is automatically called in the destructor
     _Builtin func destroy() -> none = """
         ; 1. Load the 'handle' field.
         %handle_ptr = getelementptr %struct.Thread, %struct.Thread* %self, i32 0, i32 0
@@ -50,17 +51,6 @@ impl Thread:
 
         ret void
     """
-
-    // Runs the thread and destroys safely
-    func runAndDestroy() -> none:
-        this.run()
-        this.destroy()
-
-    // Awaits the thread and destroys safely
-    func awaitAndDestroy() -> anyptr:
-        res = this.await()
-        this.destroy()
-        return res
 
     delete:
         this.destroy()

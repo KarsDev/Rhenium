@@ -575,8 +575,6 @@ t2 = async(str):
 // Waits for the thread to run and get the result asynchronously, casting it to a string
 result = Thread::awaitAndCast<str>(t2)
 
-t2.destroy()
-
 // Prints "Hello World!"
 println(@strPtr)
 

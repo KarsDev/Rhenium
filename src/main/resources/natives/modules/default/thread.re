@@ -51,17 +51,6 @@ impl Thread:
         ret void
     """
 
-    // Runs the thread and destroys safely
-    func runAndDestroy() -> none:
-        this.run()
-        this.destroy()
-
-    // Awaits the thread and destroys safely
-    func awaitAndDestroy() -> anyptr:
-        res = this.await()
-        this.destroy()
-        return res
-
     delete:
         this.destroy()
 
