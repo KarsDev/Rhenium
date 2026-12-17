@@ -576,7 +576,7 @@ t2 = async(str):
 result = Thread::awaitAndCast<str>(t2)
 
 // Prints "Hello World!"
-println(@strPtr)
+println(@result)
 
 // Variables in async blocks
 s: mut = "FIRST"
