@@ -44,7 +44,6 @@ public class AsyncDeclarationNode extends ValueNode {
         final boolean isVoid = returnType == BuiltinTypes.NONE.getType();
         final String retType = isVoid ? "void" : returnType.getLLVMName();
 
-        // 1. Compile the body, recording which outer variables it uses
         final var outerScopes = cctx.detachScopes();
         cctx.pushFunctionBody();
         cctx.pushScope();
@@ -57,7 +56,6 @@ public class AsyncDeclarationNode extends ValueNode {
         if (isTerminated(body)) {
             cctx.discardDestructorScope();
         } else {
-            // Emit destructors and the final terminator into a separate buffer
             cctx.pushFunctionBody();
             cctx.popDestructorScope();
             cctx.emit(isVoid ? "ret void" : "unreachable");
@@ -70,23 +68,30 @@ public class AsyncDeclarationNode extends ValueNode {
 
         final var captures = frame.captures();
         final String envType = captures.stream()
-                .map(c -> c.source().type().getLLVMName())
+                .map(c -> fieldType(c.source()))
                 .collect(Collectors.joining(", ", "{ ", " }"));
 
-        // 2. Inner function: the prologue can be written now that the captures are known
         cctx.declare("; Async function declaration");
         cctx.declare("define " + retType + " @" + innerName + "(i8* %env.raw) {");
         cctx.declare("entry:");
         if (!captures.isEmpty()) {
             cctx.declare("  %env = bitcast i8* %env.raw to " + toPtr(envType));
             for (int i = 0; i < captures.size(); i++) {
-                cctx.declare("  " + captures.get(i).local().addrReg() + " = getelementptr " + envType + ", "
+                final RVariable source = captures.get(i).source();
+                final String addr = captures.get(i).local().addrReg();
+                final String slot = source.addressBacked() ? addr + ".slot" : addr;
+
+                cctx.declare("  " + slot + " = getelementptr " + envType + ", "
                         + toPtr(envType) + " %env, i32 0, i32 " + i);
+
+                if (source.addressBacked()) {
+                    final String type = fieldType(source);
+                    cctx.declare("  " + addr + " = load " + type + ", " + toPtr(type) + " " + slot);
+                }
             }
         }
         cctx.declare(body + "}");
 
-        // 3. Wrapper with the signature rhenium_spawn expects
         cctx.declare("define i8* @" + wrapperName + "(i8* %env) {");
         cctx.declare("entry:");
 
@@ -113,7 +118,6 @@ public class AsyncDeclarationNode extends ValueNode {
 
         cctx.addIR("declare i8* @rhenium_spawn(i8*, i8*)");
 
-        // 4. Caller: copy the captured values into a heap environment
         cctx.emit("; Async declaration");
         String env = "null";
 
@@ -127,13 +131,8 @@ public class AsyncDeclarationNode extends ValueNode {
 
             for (int i = 0; i < captures.size(); i++) {
                 final RVariable source = captures.get(i).source();
-                final String type = source.type().getLLVMName();
-
-                String value = source.valueReg();
-                if (source.addressBacked()) {
-                    value = cctx.nextRegister();
-                    cctx.emit(value + " = load " + type + ", " + toPtr(type) + " " + source.addrReg());
-                }
+                final String type = fieldType(source);
+                final String value = source.addressBacked() ? source.addrReg() : source.valueReg();
 
                 final String slot = cctx.nextRegister();
                 cctx.emit(slot + " = getelementptr " + envType + ", " + toPtr(envType) + " " + typedEnv + ", i32 0, i32 " + i);
@@ -152,6 +151,11 @@ public class AsyncDeclarationNode extends ValueNode {
 
         setType(THREAD_TYPE);
         return threadValue;
+    }
+
+    private String fieldType(final RVariable v) {
+        final String type = v.type().getLLVMName();
+        return v.addressBacked() ? toPtr(type).strip() : type;
     }
 
     private static boolean isTerminated(final String body) {
