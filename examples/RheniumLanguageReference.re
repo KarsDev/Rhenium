@@ -578,6 +578,13 @@ result = Thread::awaitAndCast<str>(t2)
 // Prints "Hello World!"
 println(@strPtr)
 
+// Variables in async blocks
+s: mut = "FIRST"
+x = async: // creates a snapshot of all the current variables, in this case only 's'
+    println(s)
+s = "SECOND"
+x.run() // prints 'FIRST', the snapshot doesn't account for modifications
+
 
 /*
 <=------------------------=>|<=>|<=-----------------------=>

@@ -4,6 +4,7 @@ import me.kuwg.re.ast.nodes.statement.TryCatchNode;
 import me.kuwg.re.ast.nodes.variable.VariableReference;
 import me.kuwg.re.ast.types.value.PointerValueNode;
 import me.kuwg.re.ast.types.value.ValueNode;
+import me.kuwg.re.compiler.capture.CaptureFrame;
 import me.kuwg.re.compiler.enums.REnum;
 import me.kuwg.re.compiler.error.CatchScopeStack;
 import me.kuwg.re.compiler.function.RFunction;
@@ -68,6 +69,8 @@ public final class CompilationContext {
     private String currentLabel = "entry";
     private final Deque<String> savedLabels = new ArrayDeque<>();
 
+    private final Deque<CaptureFrame> captureStack = new ArrayDeque<>();
+
     private int registerCounter = 1;
     private int indentLevel = 1;
     private int labelCounter = 0;
@@ -97,7 +100,7 @@ public final class CompilationContext {
         return "%" + registerCounter++;
     }
 
-    public @SuppressWarnings("unused") void emit(String s) {
+    public void emit(String s) {
         if (DEBUG && s.contains(ERROR_LINE)) throw new RInternalError();
         if (s.contains(" ptr*")) {
             System.err.println("WARNING: emitted invalid LLVM opaque pointer syntax:");
@@ -153,6 +156,12 @@ public final class CompilationContext {
             if (v != null) return v;
         }
 
+        CaptureFrame frame = captureStack.peek();
+        if (frame != null && frame.inner == scopeStack) {
+            var captured = frame.resolve(name);
+            if (captured != null) return captured;
+        }
+
         var direct = variables.get(name);
         if (direct != null) return direct;
 
@@ -191,6 +200,20 @@ public final class CompilationContext {
     public void restoreNamespaces(List<String> old) {
         namespaceStack.clear();
         namespaceStack.addAll(old);
+    }
+
+    public CaptureFrame pushCaptureFrame(Stack<Map<String, RVariable>> outer) {
+        CaptureFrame frame = new CaptureFrame(captureStack.peek(), outer, scopeStack);
+        captureStack.push(frame);
+        return frame;
+    }
+
+    public void popCaptureFrame() {
+        captureStack.pop();
+    }
+
+    public void discardDestructorScope() {
+        destructorScopes.pop();
     }
 
     public void addFunction(RFunction f) {
