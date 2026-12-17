@@ -100,7 +100,7 @@ public final class CompilationContext {
         return "%" + registerCounter++;
     }
 
-    public void emit(String s) {
+    public @SuppressWarnings("unused") void emit(String s) {
         if (DEBUG && s.contains(ERROR_LINE)) throw new RInternalError();
         if (s.contains(" ptr*")) {
             System.err.println("WARNING: emitted invalid LLVM opaque pointer syntax:");
