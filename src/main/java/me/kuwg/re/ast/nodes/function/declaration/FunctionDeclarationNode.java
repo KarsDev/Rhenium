@@ -141,7 +141,7 @@ public class FunctionDeclarationNode extends ASTNode implements GlobalNode, IBlo
                     continue;
                 }
 
-                cctx.emit(paramPtr + " = alloca " + pt.getLLVMName());
+                cctx.emitAlloca(paramPtr + " = alloca " + pt.getLLVMName());
                 cctx.emit("store " + pt.getLLVMName() + " %" + param.name() + ", " + toPtr(pt.getLLVMName()) + paramPtr);
 
                 RVariable paramVar = new RVariable(param.name(), param.mutable(), true, pt, paramPtr, "%" + param.name(), null);

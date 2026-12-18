@@ -21,8 +21,8 @@ final class ArgumentPassing {
         }
 
         String llvm = structType.getLLVMName();
-        String tmp = cctx.nextRegister();
-        cctx.emit(tmp + " = alloca " + llvm);
+        String tmp = cctx.nextAllocaName("arg_parse");
+        cctx.emitAlloca(tmp + " = alloca " + llvm);
         cctx.emit("store " + llvm + " " + valueReg + ", " + llvm + "* " + tmp);
         return tmp;
     }

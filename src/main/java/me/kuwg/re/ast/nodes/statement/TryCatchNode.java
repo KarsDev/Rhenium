@@ -42,7 +42,7 @@ public class TryCatchNode extends ASTNode implements IBlockContainer {
 
             if (clause.variable() != null && clause.type() != null) {
                 addrReg = "%" + RVariable.makeUnique(clause.variable());
-                cctx.emit(addrReg + " = alloca " + clause.type().getLLVMName() + " ; storage for caught variable '" + clause.variable() + "'");
+                cctx.emitAlloca(addrReg + " = alloca " + clause.type().getLLVMName() + " ; storage for caught variable '" + clause.variable() + "'");
             }
 
             compiledCatches.add(new CompiledCatch(clause.type(), cctx.nextLabel("catch"), addrReg));

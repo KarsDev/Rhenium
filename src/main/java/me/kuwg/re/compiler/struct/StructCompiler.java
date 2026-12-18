@@ -36,8 +36,8 @@ public final class StructCompiler {
     }
 
     private static String compileConstructor(final String fileName, int line, RFunction constructor, RDefaultStruct struct, List<String> valueRegs, List<RParamValue> values, CompilationContext cctx, ValueNode node) {
-        String structPtr = cctx.nextRegister();
-        cctx.emit(structPtr + " = alloca " + struct.type().getLLVMName());
+        String structPtr = cctx.nextAllocaName("struct_constructor");
+        cctx.emitAlloca(structPtr + " = alloca " + struct.type().getLLVMName());
 
         var params = constructor.parameters();
         List<String> args = new ArrayList<>();
@@ -55,8 +55,8 @@ public final class StructCompiler {
             String llvm = expected.getLLVMName();
 
             if (FunctionDeclarationNode.passedByPointer(expected)) {
-                String tmp = cctx.nextRegister();
-                cctx.emit(tmp + " = alloca " + llvm);
+                String tmp = cctx.nextAllocaName("struct_passedptr");
+                cctx.emitAlloca(tmp + " = alloca " + llvm);
                 cctx.emit("store " + llvm + " " + valueReg + ", " + llvm + "* " + tmp);
                 args.add(llvm + "* " + tmp);
             } else {
@@ -80,8 +80,8 @@ public final class StructCompiler {
             return new RStructInitParamsError("Expected " + fields.size() + " fields but got " + valueRegs.size(), fileName, line).raise();
         }
 
-        String structPtr = cctx.nextRegister();
-        cctx.emit(structPtr + " = alloca " + struct.type().getLLVMName());
+        String structPtr = cctx.nextAllocaName("struct_no_constructor");
+        cctx.emitAlloca(structPtr + " = alloca " + struct.type().getLLVMName());
 
         for (int i = 0; i < fields.size(); i++) {
             RStructField field = fields.get(i);

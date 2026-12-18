@@ -33,13 +33,13 @@ public class CopyNode extends ValueNode {
 
         cctx.ensureCopyFunction(type, fileName, line);
 
-        final String src = cctx.nextRegister();
-        cctx.emit(src + " = alloca " + type.getLLVMName());
+        final String src = cctx.nextAllocaName("copy_first");
+        cctx.emitAlloca(src + " = alloca " + type.getLLVMName());
         cctx.emit("store " + type.getLLVMName() + " " + valueReg +
                 ", " + type.getLLVMName() + "* " + src);
 
-        final String dst = cctx.nextRegister();
-        cctx.emit(dst + " = alloca " + type.getLLVMName());
+        final String dst = cctx.nextAllocaName("copy_second");
+        cctx.emitAlloca(dst + " = alloca " + type.getLLVMName());
 
         cctx.emit("call void @__copy_" + type.getMangledName() +
                 "(" + type.getLLVMName() + "* " + dst +

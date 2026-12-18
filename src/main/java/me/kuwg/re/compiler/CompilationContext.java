@@ -17,8 +17,8 @@ import me.kuwg.re.compiler.struct.RStruct;
 import me.kuwg.re.compiler.trait.Trait;
 import me.kuwg.re.compiler.variable.RStructField;
 import me.kuwg.re.compiler.variable.RVariable;
-import me.kuwg.re.env.OperatingSystem;
 import me.kuwg.re.copy.CopyFunctionGenerator;
+import me.kuwg.re.env.OperatingSystem;
 import me.kuwg.re.error.errors.RInternalError;
 import me.kuwg.re.error.errors.function.RMainFunctionError;
 import me.kuwg.re.error.errors.parser.RParserError;
@@ -36,6 +36,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.*;
+
 import static me.kuwg.re.writer.Writeable.TAB;
 
 public final class CompilationContext {
@@ -63,17 +64,17 @@ public final class CompilationContext {
     private final Map<String, Trait> traits = new HashMap<>();
     private final Deque<List<RPendingDestructor>> destructorScopes = new ArrayDeque<>();
     private final CopyFunctionGenerator copy = new CopyFunctionGenerator(this);
+    private final Deque<LabelContext> labelStack = new ArrayDeque<>();
+    private final Deque<String> savedLabels = new ArrayDeque<>();
+    private final Deque<StringBuilder> functionAllocas = new ArrayDeque<>();
+    private final Deque<CaptureFrame> captureStack = new ArrayDeque<>();
     public boolean compilingConstructor = false;
     private Stack<Map<String, RVariable>> scopeStack = new Stack<>();
-    private final Deque<LabelContext> labelStack = new ArrayDeque<>();
     private String currentLabel = "entry";
-    private final Deque<String> savedLabels = new ArrayDeque<>();
-
-    private final Deque<CaptureFrame> captureStack = new ArrayDeque<>();
-
     private int registerCounter = 1;
     private int indentLevel = 1;
     private int labelCounter = 0;
+    private int allocaCounter = 0;
 
     public CompilationContext(final String fileName, Map<String, TypeRef> typeMap, final ModuleLoadingHelper loader, final boolean writeExceptionLines) {
         this.fileName = fileName;
@@ -87,13 +88,77 @@ public final class CompilationContext {
 
     public void pushFunctionBody() {
         codeStack.push(new StringBuilder());
+        functionAllocas.push(new StringBuilder());
+
         savedLabels.push(currentLabel);
         currentLabel = "entry";
     }
 
     public String popFunctionBody() {
+        String body = codeStack.pop().toString();
+        String allocas = functionAllocas.pop().toString();
+
         currentLabel = savedLabels.isEmpty() ? "entry" : savedLabels.pop();
-        return codeStack.pop().toString();
+
+        if (!allocas.isEmpty()) {
+            body = insertEntryAllocas(body, allocas);
+        }
+
+        return body;
+    }
+
+    public void emitAlloca(String instruction) {
+        if (functionAllocas.isEmpty()) {
+            throw new RInternalError(
+                    "Cannot emit alloca outside a function body"
+            );
+        }
+
+        String line = instruction.strip();
+
+        if (!line.matches("^%.*\\s*=\\s*alloca\\b.*$")) {
+            throw new RInternalError(
+                    "Invalid alloca instruction: " + line
+            );
+        }
+
+        functionAllocas.peek()
+                .append(TAB)
+                .append(line)
+                .append('\n');
+    }
+
+    private String insertEntryAllocas(String body, String allocas) {
+        int lineStart = 0;
+
+        while (lineStart < body.length()) {
+            int lineEnd = body.indexOf('\n', lineStart);
+
+            if (lineEnd < 0) {
+                lineEnd = body.length();
+            }
+
+            String line = body.substring(lineStart, lineEnd).strip();
+
+            if (line.startsWith("entry:")) {
+                int insertionPoint =
+                        lineEnd < body.length() ? lineEnd + 1 : lineEnd;
+
+                return body.substring(0, insertionPoint)
+                        + allocas
+                        + body.substring(insertionPoint);
+            }
+
+            lineStart = lineEnd + 1;
+        }
+
+        return allocas + body;
+    }
+
+    public String nextAllocaName(String hint) {
+        String safeHint = hint.replaceAll("[^A-Za-z0-9_.$]", "_");
+
+        return "%__alloca_" + safeHint + "_" + allocaCounter++;
     }
 
     public String nextRegister() {

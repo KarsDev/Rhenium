@@ -132,7 +132,7 @@ public class VariableDeclarationNode extends ValueNode {
         }
 
         if (varType instanceof ArrayType arrType) {
-            cctx.emit(addrReg + " = alloca " + varType.getLLVMName());
+            cctx.emitAlloca(addrReg + " = alloca " + varType.getLLVMName());
 
             if (arrType.isDynamic()) {
                 cctx.emit("store " + varType.getLLVMName() + " " + valueReg + ", " + toPtr(varType.getLLVMName()) + " " + addrReg);
@@ -170,7 +170,7 @@ public class VariableDeclarationNode extends ValueNode {
             return new RRangeTypeError(fileName, line).raise();
         }
 
-        cctx.emit(addrReg + " = alloca " + varType.getLLVMName());
+        cctx.emitAlloca(addrReg + " = alloca " + varType.getLLVMName());
         String storeVal = valueReg.equals("0") && varType.isPointer() ? "null" : valueReg;
 
         cctx.emit("store " + varType.getLLVMName() + " " + storeVal + ", " + toPtr(varType.getLLVMName()) + " " + addrReg);

@@ -67,8 +67,8 @@ public class StructFunctionCallNode extends VariableReference {
                 return new RVariableTypeError("struct", selfType.getName(), fileName, line).raise();
             }
 
-            String addr = cctx.nextRegister();
-            cctx.emit(addr + " = alloca " + structType.getLLVMName());
+            String addr = cctx.nextAllocaName("struct_fun_call");
+            cctx.emitAlloca(addr + " = alloca " + structType.getLLVMName());
             cctx.emit("store " + structType.getLLVMName() + " " + tmpVal + ", " + toPtr(structType.getLLVMName()) + addr);
 
             selfValue = addr;
@@ -139,9 +139,9 @@ public class StructFunctionCallNode extends VariableReference {
         String value = compileAndGet(cctx);
         TypeRef type = getType();
 
-        String addr = cctx.nextRegister();
+        String addr = cctx.nextAllocaName("struct_funcall_getvar");
 
-        cctx.emit(addr + " = alloca " + type.getLLVMName());
+        cctx.emitAlloca(addr + " = alloca " + type.getLLVMName());
         cctx.emit("store " + type.getLLVMName() + " " + value + ", " + toPtr(type.getLLVMName()) + addr);
 
         return new RVariable("\"" + getCompleteName() + "\"", false, false, type, addr, value, null);

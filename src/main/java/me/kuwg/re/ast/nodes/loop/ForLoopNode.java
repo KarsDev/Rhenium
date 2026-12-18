@@ -121,13 +121,13 @@ public class ForLoopNode extends ASTNode implements IBlockContainer {
         final int align = useLong ? 8 : 4;
         final TypeRef loopType = useLong ? BuiltinTypes.LONG.getType() : BuiltinTypes.INT.getType();
 
-        String startReg = cctx.nextRegister();
-        String endReg = cctx.nextRegister();
-        String stepReg = cctx.nextRegister();
+        String startReg = cctx.nextAllocaName("for_start");
+        String endReg = cctx.nextAllocaName("for_end");
+        String stepReg = cctx.nextAllocaName("for_step");
 
-        cctx.emit(startReg + " = alloca " + llvmType + ", align " + align);
-        cctx.emit(endReg + " = alloca " + llvmType + ", align " + align);
-        cctx.emit(stepReg + " = alloca " + llvmType + ", align " + align);
+        cctx.emitAlloca(startReg + " = alloca " + llvmType + ", align " + align);
+        cctx.emitAlloca(endReg + " = alloca " + llvmType + ", align " + align);
+        cctx.emitAlloca(stepReg + " = alloca " + llvmType + ", align " + align);
 
         String startVal = widen(cctx, start, startType, llvmType);
         String endVal = widen(cctx, end, endType, llvmType);
@@ -137,7 +137,7 @@ public class ForLoopNode extends ASTNode implements IBlockContainer {
         cctx.emit("store " + llvmType + " " + endVal + ", " + llvmType + "* " + endReg);
         cctx.emit("store " + llvmType + " " + stepVal + ", " + llvmType + "* " + stepReg);
 
-        cctx.emit('%' + llvmVariable + " = alloca " + llvmType);
+        cctx.emitAlloca('%' + llvmVariable + " = alloca " + llvmType);
         String startLoaded = cctx.nextRegister();
         cctx.emit(startLoaded + " = load " + llvmType + ", " + llvmType + "* " + startReg);
         cctx.emit("store " + llvmType + " " + startLoaded + ", " + llvmType + "* %" + llvmVariable);
@@ -192,12 +192,12 @@ public class ForLoopNode extends ASTNode implements IBlockContainer {
     private void compileArray(CompilationContext cctx, ArrayType arr, String reg) {
         cctx.pushScope();
 
-        String indexReg = cctx.nextRegister();
-        cctx.emit(indexReg + " = alloca i32");
+        String indexReg = cctx.nextAllocaName("for_arr");
+        cctx.emitAlloca(indexReg + " = alloca i32");
         cctx.emit("store i32 0, i32* " + indexReg);
 
         String elemTypeLLVM = arr.getInner().getLLVMName();
-        cctx.emit('%' + llvmVariable + " = alloca " + elemTypeLLVM);
+        cctx.emitAlloca('%' + llvmVariable + " = alloca " + elemTypeLLVM);
         String loopVarAddr = "%" + llvmVariable;
 
         String loopVarValue;
@@ -257,11 +257,11 @@ public class ForLoopNode extends ASTNode implements IBlockContainer {
     private void compileStr(CompilationContext cctx, String strPtr) {
         cctx.pushScope();
 
-        String indexReg = cctx.nextRegister();
-        cctx.emit(indexReg + " = alloca i32");
+        String indexReg = cctx.nextAllocaName("for_str");
+        cctx.emitAlloca(indexReg + " = alloca i32");
         cctx.emit("store i32 0, i32* " + indexReg);
 
-        cctx.emit("%" + llvmVariable + " = alloca i8");
+        cctx.emitAlloca("%" + llvmVariable + " = alloca i8");
 
         String loopVarValue = cctx.nextRegister();
         cctx.emit(loopVarValue + " = load i8, i8* %" + llvmVariable);
