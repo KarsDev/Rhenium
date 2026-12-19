@@ -8,6 +8,7 @@ import me.kuwg.re.error.errors.trait.RInheritanceError;
 import me.kuwg.re.type.TypeRef;
 import me.kuwg.re.type.generic.GenericType;
 import me.kuwg.re.type.iterable.arr.ArrayType;
+import me.kuwg.re.type.lambda.LambdaType;
 import me.kuwg.re.type.ptr.PointerType;
 import me.kuwg.re.type.struct.AppliedGenStructType;
 import me.kuwg.re.type.struct.StructType;
@@ -67,6 +68,13 @@ public abstract class ASTNode implements Compilable, Writeable, Cloneable {
             }
 
             return new StructType(s.getName(), newFields);
+        }
+
+        if (current instanceof LambdaType lam) {
+            List<TypeRef> ps = lam.parameters().stream()
+                    .map(p -> replaceGenericType(p, generics, cctx, line))
+                    .toList();
+            return new LambdaType(ps, replaceGenericType(lam.returnType(), generics, cctx, line));
         }
 
         return current;
