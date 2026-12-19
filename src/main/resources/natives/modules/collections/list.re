@@ -223,7 +223,7 @@ impl List<T>:
         // after an odd number of passes the result is in buf, so we copy it back
         if passes % 2 == 1:
             for k in range(n):
-                this.items[k] = src[k]S
+                this.items[k] = src[k]
     
     /*
     * Shuffles the List in place (Fisher-Yates, O(n)).
