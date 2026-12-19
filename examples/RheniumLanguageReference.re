@@ -694,7 +694,7 @@ impl Car:
     println("The car is running")
 
 // define function wroomVehicle that accepts as parameter a T which must inherit Vehicle trait
-func wroomVehicle<T inherits Vehicle>(vehicle: T):
+generic func wroomVehicle<T inherits Vehicle>(vehicle: T):
   vehicle.wroom()
 
 // If a struct must inherit multiple traits, they can be inherited by splitting them with ',':
