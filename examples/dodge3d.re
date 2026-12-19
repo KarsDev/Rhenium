@@ -1013,7 +1013,7 @@ impl View:
             t = i * 2 - (slices - 1)
             l_width = halfW * (slices * slices - t * t) / (slices * slices)
 
-            if width > 0:
+            if this.width > 0:
                 nearZ = z + i * depth / slices
                 farZ = z + (i + 1) * depth / slices
 
