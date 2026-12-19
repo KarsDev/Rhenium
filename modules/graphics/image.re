@@ -149,8 +149,8 @@ impl Image:
         hex: mut = ""
         for i in range(bytes.length()):
             b = bytes.get(i)
-            hex = hex + digits[(b >> 4) & 15]
-            hex = hex + digits[b & 15]
+            hex += digits[(b >> 4) & 15]
+            hex += digits[b & 15]
 
             if len(hex) >= 8192:
                 writer.writeBytes(hex)
@@ -163,3 +163,8 @@ impl Image:
 
     func height() -> int:
         return this.m_height
+
+    delete:
+        delete this.m_pixels
+        this.m_width = 0
+        this.m_height = 0

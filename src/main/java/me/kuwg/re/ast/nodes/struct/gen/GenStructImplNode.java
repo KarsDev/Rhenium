@@ -1,6 +1,7 @@
 package me.kuwg.re.ast.nodes.struct.gen;
 
 import me.kuwg.re.ast.ASTNode;
+import me.kuwg.re.ast.nodes.blocks.BlockNode;
 import me.kuwg.re.ast.types.global.GlobalNode;
 import me.kuwg.re.compiler.CompilationContext;
 import me.kuwg.re.compiler.generic.TypeParameter;
@@ -21,14 +22,16 @@ public class GenStructImplNode extends ASTNode implements GlobalNode {
     private final List<TypeParameter> genericNames;
     private final List<RConstructor> constructors;
     private final List<ASTNode> functions;
+    private final BlockNode destructor;
 
     public GenStructImplNode(final String fileName, int line, GenStructType type, List<TypeParameter> genericNames,
-                             List<RConstructor> constructors, List<ASTNode> functions) {
+                             List<RConstructor> constructors, List<ASTNode> functions, BlockNode destructor) {
         super(fileName, line);
         this.type = type;
         this.genericNames = genericNames;
         this.constructors = constructors;
         this.functions = functions;
+        this.destructor = destructor;
     }
 
     @Override
@@ -45,7 +48,7 @@ public class GenStructImplNode extends ASTNode implements GlobalNode {
             return;
         }
 
-        genStruct.addImplTemplate(genericNames, constructors, functions);
+        genStruct.addImplTemplate(genericNames, constructors, functions, destructor);
     }
 
     @Override
@@ -55,6 +58,10 @@ public class GenStructImplNode extends ASTNode implements GlobalNode {
                 .append(TAB).append("Generics: ").append(genericNames).append(NEWLINE)
                 .append(TAB).append("Functions:").append(NEWLINE);
         functions.forEach(f -> f.write(sb, indent + TAB + TAB));
+        if (destructor != null) {
+            sb.append(TAB).append("Destructor:").append(NEWLINE);
+            destructor.write(sb, indent + TAB + TAB);
+        }
     }
 
     @Override
@@ -65,6 +72,7 @@ public class GenStructImplNode extends ASTNode implements GlobalNode {
         List<ASTNode> functionsCloned = new ArrayList<>();
         IntStream.range(0, functions.size()).forEach(i -> functionsCloned.add(i, functions.get(i).clone()));
 
-        return new GenStructImplNode(fileName, line, type, genericNames, constructorsCloned, functionsCloned);
+        return new GenStructImplNode(fileName, line, type, genericNames, constructorsCloned, functionsCloned,
+                destructor == null ? null : destructor.clone());
     }
 }

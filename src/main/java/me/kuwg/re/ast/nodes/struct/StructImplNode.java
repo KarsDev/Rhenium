@@ -54,7 +54,7 @@ public class StructImplNode extends ASTNode implements GlobalNode, TopLevelNode 
     public void replaceGenerics(final Map<String, TypeRef> generics, final CompilationContext cctx) {
         constructors.forEach(c -> c.block().replaceGenerics(generics, cctx));
         functions.forEach(f -> f.replaceGenerics(generics, cctx));
-        destructor.replaceGenerics(generics, cctx);
+        if (destructor != null) destructor.replaceGenerics(generics, cctx);
     }
 
     @Override
@@ -134,7 +134,8 @@ public class StructImplNode extends ASTNode implements GlobalNode, TopLevelNode 
         }
 
         if (destructor != null) {
-            List<FunctionParameter> params = List.of(
+            List<FunctionParameter> params = new ArrayList<>();
+            params.add(
                     new FunctionParameter(
                             "self",
                             false,
@@ -266,7 +267,7 @@ public class StructImplNode extends ASTNode implements GlobalNode, TopLevelNode 
         List<ASTNode> functionsCloned = new ArrayList<>();
         IntStream.range(0, functions.size()).forEach(i -> functionsCloned.add(i, functions.get(i).clone()));
 
-        return new StructImplNode(fileName, line, struct, constructorsCloned, functionsCloned, destructor.clone());
+        return new StructImplNode(fileName, line, struct, constructorsCloned, functionsCloned, destructor == null ? null : destructor.clone());
     }
 
     private record PreparedFunction(FunctionDeclarationNode node, String lookupName) {

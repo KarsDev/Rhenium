@@ -1,6 +1,7 @@
 package me.kuwg.re.compiler.struct;
 
 import me.kuwg.re.ast.ASTNode;
+import me.kuwg.re.ast.nodes.blocks.BlockNode;
 import me.kuwg.re.ast.nodes.function.declaration.BuiltinFunctionDeclarationNode;
 import me.kuwg.re.ast.nodes.function.declaration.FunctionDeclarationNode;
 import me.kuwg.re.ast.nodes.function.declaration.FunctionParameter;
@@ -214,6 +215,25 @@ public final class RGenStruct extends RDefaultStruct {
 
                 struct.functions().add(compiled);
             }
+
+            if (impl.destructor != null) {
+                List<FunctionParameter> dtorParams = new ArrayList<>();
+                dtorParams.add(new FunctionParameter("self", false, new PointerType(struct.type())));
+                String dtorName = "\"" + struct.type().getName() + ":destructor\"";
+
+                BlockNode dtorBlock = impl.destructor.clone();
+                FunctionDeclarationNode dtor = new FunctionDeclarationNode(fileName, line, false, dtorName, dtorParams, BuiltinTypes.NONE.getType(), dtorBlock);
+
+                dtor.replaceGenerics(combined, cctx);
+                dtor.compile(cctx);
+
+                RFunction compiledDtor = cctx.getFunction(dtorName, extractTypes(dtorParams));
+                if (compiledDtor != null) {
+                    struct.setDestructor(compiledDtor);
+                    RDefaultStruct registered = cctx.getStruct(struct.type().getName());
+                    if (registered != null && registered != struct) registered.setDestructor(compiledDtor);
+                }
+            }
         }
     }
 
@@ -235,8 +255,8 @@ public final class RGenStruct extends RDefaultStruct {
         return s.replaceAll("[^A-Za-z0-9_]", "_");
     }
 
-    public void addImplTemplate(List<TypeParameter> generics, List<RConstructor> constructors, List<ASTNode> functions) {
-        impls.add(new ImplTemplate(generics, constructors, functions));
+    public void addImplTemplate(List<TypeParameter> generics, List<RConstructor> constructors, List<ASTNode> functions, BlockNode destructor) {
+        impls.add(new ImplTemplate(generics, constructors, functions, destructor));
     }
 
     private void validateGenericConstraints(CompilationContext cctx, List<TypeRef> actualTypes, int line) {
@@ -287,6 +307,6 @@ public final class RGenStruct extends RDefaultStruct {
     }
 
     private record ImplTemplate(List<TypeParameter> generics, List<RConstructor> constructors,
-                                List<ASTNode> functions) {
+                                List<ASTNode> functions, BlockNode destructor) {
     }
 }

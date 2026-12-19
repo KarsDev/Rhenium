@@ -1627,22 +1627,32 @@ public final class ASTParser {
             }
         }
 
+        BlockNode destructor = null;
 
         var iterator = statements.iterator();
         List<RConstructor> constructors = new ArrayList<>();
         while (iterator.hasNext()) {
             var next = iterator.next();
             if (next.getClass().getSimpleName().contains("FunctionDeclarationNode")) continue;
+            else if (next instanceof DestructorNode dn) {
+                iterator.remove();
+                if (destructor != null) {
+                    return new RParserError("Destructor already declared", fileName, line).raise();
+                }
+                destructor = dn.getBlock();
+                continue;
+            }
 
-            if (!(next instanceof ConstructorDeclarationNode cdn))
+            if (!(next instanceof ConstructorDeclarationNode cdn)) {
                 return new RImplNotFunctionError(fileName, next.getLine()).raise();
+            }
 
             iterator.remove();
             String constructorName = "constructor." + constructors.size();
             constructors.add(new RConstructor(constructorName, cdn.getParameters(), cdn.getBlock()));
         }
 
-        return new GenStructImplNode(fileName, line, type, typeParameters, constructors, statements);
+        return new GenStructImplNode(fileName, line, type, typeParameters, constructors, statements, destructor);
     }
 
     private @SubFunc ASTNode parseGenConstructor(final int line, final List<String> implGenerics) {
@@ -2228,10 +2238,10 @@ public final class ASTParser {
         }
 
         if (matchAndConsume(DIVIDER, ")")) {
-            return List.of();
+            return new ArrayList<>();
         }
 
-        List<FunctionParameter> params = new java.util.ArrayList<>();
+        List<FunctionParameter> params = new ArrayList<>();
 
         do {
             String name = identifier();
