@@ -148,3 +148,9 @@ impl List<T>:
             newItems[i] = this.items[i]
         this.items = newItems
         this.capacity = this.size
+
+    // Calls the given lambda once for every element in the List, in order (index 0 to size - 1)
+    func forEach(l: lambda(T) -> none) -> none:
+        for i in range(this.size):
+            item = this.get(i)
+            l(item)

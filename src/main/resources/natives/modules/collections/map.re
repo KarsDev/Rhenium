@@ -210,3 +210,10 @@ impl HashMap<K, V>:
     // Returns the number of key-value pairs stored
     func length() -> int:
         return this.size
+
+    // Calls the given lambda once for every key-value pair in the map.
+    // The lambda receives the key and the value as separate arguments.
+    // Iteration follows bucket order, so it is not the insertion order and not sorted.
+    func forEach(l: lambda(K, V) -> none) -> none:
+        subl = lambda(entry: Entry<K, V>) = l(entry.key, entry.value)
+        this.entries().forEach(subl)
