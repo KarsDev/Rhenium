@@ -191,3 +191,21 @@ impl List<T>:
             for k in range(this.size):
                 this.items[k] = buf[k]
             width *= 2
+    
+    /*
+    * Shuffles the List in place (Fisher-Yates, O(n)).
+    * The same seed always produces the same order.
+    */
+    func shuffle(seed: int) -> none:
+        state: mut = seed % 2147483647
+        if state < 0:
+            state = -state
+        if state == 0:
+            state = 1
+
+        for i in range(this.size - 1, 0, -1):
+            state = (state * 16807) % 2147483647
+            j = state % (i + 1)
+            tmp = this.items[i]
+            this.items[i] = this.items[j]
+            this.items[j] = tmp
