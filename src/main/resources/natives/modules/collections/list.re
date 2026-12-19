@@ -148,3 +148,8 @@ impl List<T>:
             newItems[i] = this.items[i]
         this.items = newItems
         this.capacity = this.size
+
+    func forEach(l: lambda(T) -> int) -> none:
+        for i in range(this.size):
+            item = this.get(i)
+            l(item)
