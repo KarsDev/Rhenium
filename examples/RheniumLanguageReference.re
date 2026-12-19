@@ -462,8 +462,8 @@ impl Vec2:
         return this.x * this.x + this.y * this.y
 
     func scale(f: this):
-        this.x =* f
-        this.y =* f
+        this.x *= f
+        this.y *= f
 
 /*
 Method calls
