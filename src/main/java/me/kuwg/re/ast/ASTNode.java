@@ -40,8 +40,8 @@ public abstract class ASTNode implements Compilable, Writeable, Cloneable {
         }
 
         if (current instanceof AppliedGenStructType a) {
-            a.args().replaceAll(f -> replaceGenericType(f, generics, cctx, line));
-            return ((RGenStruct) cctx.getStruct(a.base().getName())).instantiate(a.args(), cctx, line).type();
+            List<TypeRef> newArgs = a.args().stream().map(f -> replaceGenericType(f, generics, cctx, line)).toList();
+            return ((RGenStruct) cctx.getStruct(a.base().getName())).instantiate(newArgs, cctx, line).type();
         }
 
         if (current instanceof PointerType p) {

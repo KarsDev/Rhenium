@@ -1,9 +1,9 @@
 package me.kuwg.re.ast.nodes.function.call;
 
-import me.kuwg.re.ast.nodes.cast.CastNode;
 import me.kuwg.re.ast.nodes.function.declaration.FunctionDeclarationNode;
 import me.kuwg.re.ast.nodes.function.declaration.FunctionParameter;
 import me.kuwg.re.ast.types.value.ValueNode;
+import me.kuwg.re.cast.CastManager;
 import me.kuwg.re.compiler.CompilationContext;
 import me.kuwg.re.compiler.function.RDefFunction;
 import me.kuwg.re.compiler.function.RFunction;
@@ -71,7 +71,7 @@ public class FunctionCallNode extends FunCall {
         }
 
         if (fn == null) {
-            return tryLambda(cctx, argRegs, callTypes);
+            return tryLambda(cctx, argRegs, callTypes, getting);
         }
 
         cctx.emit("; Function call");
@@ -138,54 +138,74 @@ public class FunctionCallNode extends FunCall {
         }
     }
 
-    private String tryLambda(CompilationContext cctx, final List<String> argRegs, final List<TypeRef> callTypes) {
+    private String tryLambda(CompilationContext cctx, final List<String> argRegs, final List<TypeRef> callTypes, final boolean getting) {
         RVariable v = cctx.getVariable(name);
 
-        if (v == null || !(v.type() instanceof final LambdaType lambda)) {
+        if (v == null
+                || !(v.type() instanceof final LambdaType lambda)
+                || lambda.parameters().size() != parameters.size()) {
             return throwNotFound(callTypes);
         }
 
-        if (lambda.returnType() == BuiltinTypes.NONE.getType()) {
+        if (lambda.returnType() == BuiltinTypes.NONE.getType() && getting) {
             throwVoid(new RDefFunction(lambda.getLLVMName(), name, lambda.returnType(), List.of()), callTypes);
         }
 
+        String closure = v.valueReg();
+        if (v.mutable()) {
+            closure = cctx.nextRegister();
+            cctx.emit(closure + " = load ptr, ptr " + v.addrReg());
+        }
+
+        List<String> finalRegs = new ArrayList<>(parameters.size());
+        List<String> finalTypes = new ArrayList<>(parameters.size());
+
         for (int i = 0; i < parameters.size(); i++) {
-            TypeRef expected = lambda.parameters().get(i);
-            TypeRef actual = callTypes.get(i);
+            TypeRef expected = evalType(lambda.parameters().get(i), cctx, fileName, line);
+            TypeRef actual = evalType(callTypes.get(i), cctx, fileName, line);
+            String reg = argRegs.get(i);
+            boolean castApplied = false;
 
             if (!actual.equals(expected)) {
-                CastNode cast = new CastNode(fileName, line, expected, parameters.get(i));
-                argRegs.set(i, cast.compileAndGet(cctx));
-                callTypes.set(i, expected);
+                cctx.emit("; Cast from " + actual.getName() + " to " + expected.getName());
+                reg = CastManager.executeCast(fileName, line, reg, actual, expected, cctx);
+                castApplied = true;
             }
+
+            if (FunctionDeclarationNode.passedByPointer(expected)) {
+                reg = ArgumentPassing.addressOf(cctx, parameters.get(i), reg, expected, castApplied);
+            }
+
+            finalRegs.add(reg);
+            finalTypes.add(FunctionDeclarationNode.llvmParamType(expected));
         }
+
+        TypeRef rt = evalType(lambda.returnType(), cctx, fileName, line);
+        boolean isVoid = rt == BuiltinTypes.NONE.getType();
+
+        String fnReg = cctx.nextRegister();
+        cctx.emit(fnReg + " = load ptr, ptr " + closure);
 
         StringBuilder sb = new StringBuilder();
         String result = null;
 
-        if (!(lambda.returnType() == BuiltinTypes.NONE.getType())) {
+        if (!isVoid) {
             result = cctx.nextRegister();
             sb.append(result).append(" = ");
         }
-        String fnPtr = v.valueReg();
 
-        sb.append("call ").append(lambda.returnType().getLLVMName()).append(" ").append(fnPtr).append("(");
+        sb.append("call ").append(rt.getLLVMName()).append(" ").append(fnReg).append("(ptr ").append(closure);
 
-        for (int i = 0; i < argRegs.size(); i++) {
-            sb.append(callTypes.get(i).getLLVMName()).append(" ").append(argRegs.get(i));
-
-            if (i < argRegs.size() - 1) {
-                sb.append(", ");
-            }
+        for (int i = 0; i < finalRegs.size(); i++) {
+            sb.append(", ").append(finalTypes.get(i)).append(" ").append(finalRegs.get(i));
         }
 
         sb.append(")");
-
         cctx.emit(sb.toString());
 
-        setType(lambda.returnType());
+        setType(rt);
 
-        return lambda.returnType() == BuiltinTypes.NONE.getType() ? "%void_" + cctx.nextRegister() : result;
+        return isVoid ? "%void_" + cctx.nextRegister() : result;
     }
 
     @Override

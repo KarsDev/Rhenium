@@ -115,7 +115,14 @@ public class FunctionDeclarationNode extends ASTNode implements GlobalNode, IBlo
             func.append("#0 ");
         }
         func.append("{\n");
-        func.append("entry:\n");
+
+        String entryLabel = "entry";
+
+        if (parameters.stream().anyMatch(p -> p.name().equals("entry"))) {
+            entryLabel = entryLabel + "_" + System.currentTimeMillis();
+        }
+
+        func.append(entryLabel).append(":\n");
 
         Stack<Map<String, RVariable>> oldScopes = cctx.detachScopes();
         List<String> oldNamespaces = null;
