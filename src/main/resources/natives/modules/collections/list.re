@@ -154,3 +154,40 @@ impl List<T>:
         for i in range(this.size):
             item = this.get(i)
             l(item)
+
+    /*
+    * Sorts the List in place using a comparator lambda.
+    * Stable merge sort: O(n log n)
+    * cmp(a, b) must return a negative number if 'a' belongs before 'b',
+    * zero if they are equivalent, and a positive number if a belongs after b
+    * 
+    * For example, with ascending integers: nums.sort(lambda(a: int, b: int) = a - b)
+    */
+    func sort(cmp: lambda(T, T) -> int) -> none:
+        if len(this) < 2:
+            return
+
+        buf = init arr -> T(this.size)
+        width: mut = 1
+        while width < this.size:
+            lo: mut = 0
+            while lo < this.size:
+                mid: mut = lo + width
+                if mid > this.size:
+                    mid = this.size
+                hi: mut = lo + 2 * width
+                if hi > this.size:
+                    hi = this.size
+                i: mut = lo
+                j: mut = mid
+                for k in range(lo, hi):
+                    if i < mid and (j >= hi or cmp(this.items[i], this.items[j]) <= 0):
+                        buf[k] = this.items[i]
+                        i++
+                    else:
+                        buf[k] = this.items[j]
+                        j++
+                lo += 2 * width
+            for k in range(this.size):
+                this.items[k] = buf[k]
+            width *= 2
