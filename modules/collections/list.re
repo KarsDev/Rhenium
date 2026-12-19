@@ -164,33 +164,66 @@ impl List<T>:
     * For example, with ascending integers: nums.sort(lambda(a: int, b: int) = a - b)
     */
     func sort(cmp: lambda(T, T) -> int) -> none:
-        if len(this) < 2:
+        n = this.size
+        if n < 2:
             return
 
-        buf = init arr -> T(this.size)
-        width: mut = 1
-        while width < this.size:
+        RUN = 16
+
+        // insertion sort each run of 'RUN' elems in place
+        for start in range(0, n, RUN):
+            stop: mut = start + RUN
+            if stop > n:
+                stop = n
+            for i in range(start + 1, stop):
+                x = this.items[i]
+                j: mut = i - 1
+                while j >= start and cmp(this.items[j], x) > 0:
+                    this.items[j + 1] = this.items[j]
+                    j--
+                this.items[j + 1] = x
+
+        // bottom up merge, alternating between two buffers
+        buf = init arr -> T(n)
+        src: mut = this.items
+        dst: mut = buf
+        passes: mut = 0
+        width: mut = RUN
+        while width < n:
             lo: mut = 0
-            while lo < this.size:
+            while lo < n:
                 mid: mut = lo + width
-                if mid > this.size:
-                    mid = this.size
+                if mid > n:
+                    mid = n
                 hi: mut = lo + 2 * width
-                if hi > this.size:
-                    hi = this.size
-                i: mut = lo
-                j: mut = mid
-                for k in range(lo, hi):
-                    if i < mid and (j >= hi or cmp(this.items[i], this.items[j]) <= 0):
-                        buf[k] = this.items[i]
-                        i++
-                    else:
-                        buf[k] = this.items[j]
-                        j++
+                if hi > n:
+                    hi = n
+
+                if mid >= hi or cmp(src[mid - 1], src[mid]) <= 0:
+                    for k in range(lo, hi):
+                        dst[k] = src[k]
+                else:
+                    i: mut = lo
+                    j: mut = mid
+                    for k in range(lo, hi):
+                        if i < mid and (j >= hi or cmp(src[i], src[j]) <= 0):
+                            dst[k] = src[i]
+                            i++
+                        else:
+                            dst[k] = src[j]
+                            j++
                 lo += 2 * width
-            for k in range(this.size):
-                this.items[k] = buf[k]
+
+            tmp = src
+            src = dst
+            dst = tmp
+            passes++
             width *= 2
+
+        // after an odd number of passes the result is in buf, so we copy it back
+        if passes % 2 == 1:
+            for k in range(n):
+                this.items[k] = src[k]S
     
     /*
     * Shuffles the List in place (Fisher-Yates, O(n)).
