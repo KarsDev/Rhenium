@@ -83,6 +83,44 @@ impl FileWriter:
 
         return BFW_00(6, this.file.name, "" + value)
 
+    // Writes an int as text
+    func writeInt(value: int) -> bool:
+        return this.write(intToStr(value))
+
+    // Writes an int as text followed by a newline
+    func writeIntLine(value: int) -> bool:
+        return this.writeLine(intToStr(value))
+
+    // Writes "true" or "false" as text
+    func writeBool(value: bool) -> bool:
+        return this.write("true") if value else this.write("false")
+
+    // Writes a signed 16-bit int as 2 raw bytes, big-endian
+    func writeShort(value: short) -> bool:
+        return this.writeBytes(this.toHex(value, 2))
+
+    // Converts value to the hex of its lowest `count` bytes (two's complement)
+    func toHex(value: int, count: int) -> str:
+        digits = "0123456789abcdef"
+        rest: mut = value
+        result: mut = ""
+        i: mut = 0
+
+        while i < count:
+            low: mut = rest % 256
+
+            if low < 0:
+                low += 256
+
+            high = low / 16
+            unit = low % 16
+            result = strSubRange(digits, high, high + 1) + strSubRange(digits, unit, unit + 1) + result
+
+            rest = (rest - low) / 256
+            i += 1
+
+        return result
+
     // Clears the file contents (keeps it open)
     func clear() -> bool:
         this.ensureOpen("FileWriter#clear")

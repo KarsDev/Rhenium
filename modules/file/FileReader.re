@@ -222,6 +222,80 @@ impl FileReader:
         this.ensureOpen()
         return this.bytePosition >= this.size()
 
+    // Skips spaces, tabs and newlines
+    func skipWhitespace():
+        this.ensureOpen()
+
+        while this.isSpace(this.peek()):
+            this.position += 1
+
+    // Reads the next whitespace-separated word, "" if there is none
+    func readWord() -> str:
+        this.skipWhitespace()
+
+        start = this.position
+
+        while not this.eof() and not this.isSpace(this.peek()):
+            this.position += 1
+
+        return strSubRange(this.content, start, this.position)
+
+    // Reads the next word as an int
+    func readInt() -> int:
+        word = this.readWord()
+        i: mut = 0
+
+        if len(word) > 0:
+            if word[0] == '-':
+                i = 1
+
+        if i >= len(word):
+            raise init FileError("Expected an int")
+
+        while i < len(word):
+            if not this.isDigit(word[i]):
+                raise init FileError("Expected an int, got " + word)
+
+            i += 1
+
+        return Number::parseInt(word)
+
+    // Reads the next word as a bool ("true" or "false")
+    func readBool() -> bool:
+        word = this.readWord()
+
+        if word == "true":
+            return true
+
+        if word == "false":
+            return false
+
+        raise init FileError("Expected true or false, got " + word)
+
+    // Reads a signed 16-bit big-endian int (uses the byte position)
+    func readShort() -> short:
+        this.ensureBytes(2)
+
+        high: mut = this.readByte()
+
+        if high > 127:
+            high -= 256
+
+        return cast<short>(high * 256 + this.readByte())
+
+    // Ensures at least n bytes are left, so a failed read consumes nothing
+    func ensureBytes(n: int):
+        this.ensureOpen()
+
+        if this.size() - this.bytePosition < n:
+            raise init FileError("Not enough bytes left to read")
+
+    func isSpace(c: char) -> bool:
+        return c == ' ' or c == '\n' or c == '\t' or c == '\r'
+
+    func isDigit(c: char) -> bool:
+        return c == '0' or c == '1' or c == '2' or c == '3' or c == '4' or c == '5' or c == '6' or c == '7' or c == '8' or c == '9'
+
     // Ensures the file reader is open
     func ensureOpen():
         if this.isOpen == false:
