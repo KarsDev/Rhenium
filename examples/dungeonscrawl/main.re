@@ -16,7 +16,7 @@ global MAX_STEPS: int = 5
 
 
 func keyboardInput(held: List<int>) -> Input:
-    input = init Input(0, 0, false, false, false)
+    input = init Input()
 
     up = isKeyPressed(Keys::KEY_W) or isKeyPressed(Keys::KEY_UP)
     below = isKeyPressed(Keys::KEY_S) or isKeyPressed(Keys::KEY_DOWN)
@@ -76,7 +76,7 @@ func main() -> int:
     scored: mut = false
     botUsed: mut = false
     lastKey: mut = 0
-    thought: mut = init Input(0, 0, false, false, false)
+    thought: mut = init Input()
     ticks: mut = 0
 
     held = init List<int>(5)
@@ -120,7 +120,7 @@ func main() -> int:
             else if key == 66:
                 botOn = not botOn
             else if game.choosing and key >= 49 and key <= 51:
-                chooseUpgrade(game, key - 48)
+                game.chooseUpgrade(key - 48)
 
         if start:
             game = newGame(Time::millis(), difficulty)
@@ -128,7 +128,7 @@ func main() -> int:
             paused = false
             scored = false
             botUsed = false
-            thought = init Input(0, 0, false, false, false)
+            thought = init Input()
             ticks = 0
 
         if onTitle:
@@ -150,18 +150,18 @@ func main() -> int:
                 botUsed = true
                 
                 if game.choosing and ticks % 60 == 0:
-                    chooseUpgrade(game, botUpgrade(game))
-                else if ticks % BOT_REACTION == 0 and not isOver(game):
+                    game.chooseUpgrade(botUpgrade(game))
+                else if ticks % BOT_REACTION == 0 and not game.isOver():
                     thought = botInput(game)
-                update(game, thought)
+                game.update(thought)
             else:
-                update(game, input)
+                game.update(input)
 
         
-        if isOver(game) and not scored:
+        if game.isOver() and not scored:
             scored = true
-            if not botUsed and score(game) > best:
-                best = score(game)
+            if not botUsed and game.score() > best:
+                best = game.score()
                 saveBest(best)
 
         drawStart = Time::millis()

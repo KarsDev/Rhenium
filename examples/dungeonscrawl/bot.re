@@ -12,14 +12,14 @@ func threatened(game: Game, x: int, y: int) -> bool:
         for step in range(0, 4):
             px = s.x + s.dx * step
             py = s.y + s.dy * step
-            if isWall(game, px, py):
+            if game.isWall(px, py):
                 break
             if px == x and py == y:
                 return true
     return false
 
 func wanted(game: Game, x: int, y: int) -> bool:
-    if monsterAt(game, x, y) != -1:
+    if game.monsterAt(x, y) != -1:
         return true
     for i in range(len(game.items)):
         item = game.items.get(i)
@@ -71,7 +71,7 @@ func botUpgrade(game: Game) -> int:
     return 2
 
 func botInput(game: Game) -> Input:
-    input = init Input(0, 0, false, false, false)
+    input = init Input()
     offX = [1, -1, 0, 0]
     offY = [0, 0, 1, -1]
     h = game.hero
@@ -82,20 +82,20 @@ func botInput(game: Game) -> Input:
         for d in range(4):
             x = h.x + offX[d]
             y = h.y + offY[d]
-            if canStep(game, x, y) and not threatened(game, x, y):
+            if game.canStep(x, y) and not threatened(game, x, y):
                 input.dx = offX[d]
                 input.dy = offY[d]
                 return input
 
     for d in range(4):
-        index = monsterAt(game, h.x + offX[d], h.y + offY[d])
+        index = game.monsterAt(h.x + offX[d], h.y + offY[d])
         if index == -1:
             continue
 
         m = game.monsters.get(index)
         if m.windup > 0 and m.windup < 12 and h.attackWait > 0 and h.dashWait == 0:
             for e in range(4):
-                if canStep(game, h.x + offX[e], h.y + offY[e]):
+                if game.canStep(h.x + offX[e], h.y + offY[e]):
                     input.dx = offX[e]
                     input.dy = offY[e]
                     input.dash = true
