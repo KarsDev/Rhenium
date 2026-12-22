@@ -99,6 +99,10 @@ impl FileWriter:
     func writeShort(value: short) -> bool:
         return this.writeBytes(this.toHex(value, 2))
 
+    // Writes a signed 32-bit int as 4 raw bytes, big-endian
+    func writeInt32(value: int) -> bool:
+        return this.writeBytes(this.toHex(value, 4))
+
     // Converts value to the hex of its lowest `count` bytes (two's complement)
     func toHex(value: int, count: int) -> str:
         digits = "0123456789abcdef"

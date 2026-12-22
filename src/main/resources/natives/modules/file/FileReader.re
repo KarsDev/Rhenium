@@ -283,6 +283,23 @@ impl FileReader:
 
         return cast<short>(high * 256 + this.readByte())
 
+    // Reads a signed 32-bit big-endian int (uses the byte position)
+    func readInt32() -> int:
+        this.ensureBytes(4)
+
+        result: mut = this.readByte()
+
+        if result > 127:
+            result -= 256
+
+        i: mut = 1
+
+        while i < 4:
+            result = result * 256 + this.readByte()
+            i += 1
+
+        return result
+
     // Ensures at least n bytes are left, so a failed read consumes nothing
     func ensureBytes(n: int):
         this.ensureOpen()

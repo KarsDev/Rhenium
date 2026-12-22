@@ -1,7 +1,7 @@
 using file
 using number
 
-global SCORE_FILE: str = "dungeon_best.txt"
+global SCORE_FILE: str = "dungeon.scrawl"
 
 func loadBest() -> int:
     file = init File(SCORE_FILE)
@@ -10,12 +10,10 @@ func loadBest() -> int:
 
     reader = init FileReader(file)
     reader.open()
-    text = reader.readLine()
+    best = reader.readInt32()
     reader.close()
 
-    if len(text) == 0:
-        return 0
-    return Number::parseInt(text)
+    return best
 
 func saveBest(points: int):
     file = init File(SCORE_FILE)
@@ -24,5 +22,5 @@ func saveBest(points: int):
 
     writer = init FileWriter(file)
     writer.open()
-    writer.write(intToStr(points))
+    writer.writeInt32(points)
     writer.close()
