@@ -3,6 +3,7 @@ using graphics
 using graphics.keys
 using clock.time
 using audio
+using console
 
 using creatures in self
 using game in self
@@ -68,6 +69,9 @@ func menuKey() -> int:
     return 0
 
 func main() -> int:
+    Console::initConsole()
+    Console::hide()
+    
     screen = createScreen(WINDOW_W, WINDOW_H, "Dungeon")
     bank = init SoundBank()
 
