@@ -52,4 +52,18 @@ public class NamespaceCallNode extends ValueNode {
                 .append(indent).append(TAB).append("Value:").append(NEWLINE);
         value.write(sb, indent + TAB + TAB);
     }
+
+    @Override
+    public boolean isConstant(final CompilationContext cctx) {
+        return value.isConstant(cctx);
+    }
+
+    @Override
+    public String compileToConstant(final CompilationContext cctx) {
+        cctx.pushNamespace(name);
+        String result = value.compileToConstant(cctx);
+        setType(value.getType());
+        cctx.popNamespace();
+        return result;
+    }
 }
