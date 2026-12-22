@@ -22,13 +22,13 @@ impl SoundBank:
         names = ["swing", "hit", "kill", "hurt", "dash", "arrow", "fire", "roar", "gold", "pickup", "drink", "upgrade", "levelup", "stairs", "die", "win"]
         for i in range(16):
             clip = loadSound("sfx/" + names[i] + ".wav")
-            if clip == null:
+            if clip is null:
                 println("missing sound: sfx/" + names[i] + ".wav")
             this.clips.add(clip)
 
     func play(id: int, dx: int, dy: int):
         clip = this.clips.get(id)
-        if clip == null:
+        if clip is null:
             return
 
         far: mut = Math::abs(dx) + Math::abs(dy)
@@ -68,5 +68,5 @@ impl SoundBank:
     func free():
         for i in range(len(this.clips)):
             clip = this.clips.get(i)
-            if clip != null:
+            if clip is not null:
                 freeSound(clip)
