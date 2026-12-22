@@ -163,8 +163,3 @@ impl Image:
 
     func height() -> int:
         return this.m_height
-
-    delete:
-        delete this.m_pixels
-        this.m_width = 0
-        this.m_height = 0
