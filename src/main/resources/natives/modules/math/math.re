@@ -11,10 +11,10 @@ namespace Math:
     global PI: double = 3.1415926535897932
 
     // The value to multiply a degree angle to get a radians angle: PI/180
-    global DEG_TO_RAD: double =  0.0174532925199432
+    global DEG_TO_RAD: double =  Math::PI / 180
 
     // The value to multiply a radians angle to get a degree angle: 180/PI
-    global RAD_TO_DEG: double = 57.2957795130823209
+    global RAD_TO_DEG: double = 180 / Math::PI
 
     // Returns the absolute value of an int
     func abs(val: int) -> int:
