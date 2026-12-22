@@ -70,6 +70,7 @@ import me.kuwg.re.module.ModuleLoadingHelper;
 import me.kuwg.re.operator.BinaryOperators;
 import me.kuwg.re.operator.ops.add.SubBO;
 import me.kuwg.re.operator.ops.comp.EqualsBO;
+import me.kuwg.re.operator.ops.comp.NotEqualsBO;
 import me.kuwg.re.token.Token;
 import me.kuwg.re.token.TokenType;
 import me.kuwg.re.type.TypeRef;
@@ -231,10 +232,18 @@ public final class ASTParser {
 
         if (matchAndConsume(KEYWORD, "is")) {
             if (matchAndConsume(OPERATOR, "not")) {
+                if (match(KEYWORD, "null")) {
+                    return parseIsNull(left, true);
+                }
+
                 TypeRef type = parseType(false);
                 return new BinaryExpressionNode(line(), fileName, new IsNode(fileName, line(), left, type),
                         EqualsBO.INSTANCE, new BooleanNode(fileName, line(), false));
             }
+            if (match(KEYWORD, "null")) {
+                return parseIsNull(left, false);
+            }
+
             TypeRef type = parseType(false);
             return new IsNode(fileName, line(), left, type);
         }
@@ -242,6 +251,15 @@ public final class ASTParser {
         if (matchAndConsume(KEYWORD, "if")) return parseTernaryOperator(left);
 
         return left;
+    }
+
+    private @SubFunc ValueNode parseIsNull(final ValueNode value, final boolean not) {
+        int line = consume().line();
+        if (not) {
+            return new BinaryExpressionNode(line, fileName, value, NotEqualsBO.INSTANCE, new NullNode(fileName, line));
+        } else {
+            return new BinaryExpressionNode(line, fileName, value, EqualsBO.INSTANCE, new NullNode(fileName, line));
+        }
     }
 
     private ASTNode parseStatement() {
