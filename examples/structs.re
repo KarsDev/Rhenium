@@ -19,7 +19,7 @@ func main() -> int:
     println(person1.name)
 
     for i in range(0, 5):
-        if arr_numbers[i] % 2 == 0):
+        if arr_numbers[i] % 2 == 0:
             continue
         else:
             break
