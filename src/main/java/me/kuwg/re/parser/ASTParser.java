@@ -1327,7 +1327,7 @@ public final class ASTParser {
                 return new BinaryExpressionNode(line, fileName, new IsNode(fileName, line, node, type), EqualsBO.INSTANCE, new BooleanNode(fileName, line, false));
             }
             if (match(KEYWORD, "null")) {
-                return parseIsNull(node, true);
+                return parseIsNull(node, false);
             }
 
             TypeRef type = parseType(false);
