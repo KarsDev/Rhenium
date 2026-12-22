@@ -170,6 +170,16 @@ Type checking
 // Checks if a is an integer
 is_int = a is int
 
+// is can be associated with not for negation
+not_int = a is not int
+
+
+// We can also use is and is not with null
+x = ptr(a) if is_int else null
+
+x_is_null = x is null       // same as x == null
+x_not_null = x is not null  // same as x != null
+
 /*
 <=------------------------=>|<=>|<=-----------------------=>
   VARIABLES AND ASSIGNMENT
@@ -742,14 +752,14 @@ impl CharBuf:
         this.inner = chars
 
     delete:
-        if this.inner != null:
+        if this.inner is not null:
             Memory::free(cast<anyptr>(this.inner))
             this.inner = null
 
         this.length = 0
 
     func getInner() -> str:
-        if this.inner == null:
+        if this.inner is null:
             return ""
 
         return strFromChars(this.inner, this.length)
