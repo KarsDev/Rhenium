@@ -300,7 +300,7 @@ func drawHud(screen: anyptr, v: View, game: Game, botOn: bool):
     drawReady(screen, v, "DASH", h.dashWait, h.dashTime, 126)
 
     color(screen, 150, 150, 165)
-    drawScreenText(screen, "WASD/arrows: move   Space: swing   Shift: dash   P: potion   Tab: pause   B: bot   R: restart", x + 250, y + 72)
+    drawScreenText(screen, "WASD/arrows: move  Space: swing  Shift: dash  P: potion  Tab: pause  B: bot  R: restart  M: mute", x + 250, y + 72)
 
     if botOn:
         color(screen, 90, 220, 250)

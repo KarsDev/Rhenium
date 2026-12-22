@@ -13,6 +13,35 @@ enum Loot:
     SWORD
     ARMOUR
 
+enum Sfx:
+    SWING
+    HIT
+    KILL
+    HURT
+    DASH
+    ARROW
+    FIRE
+    ROAR
+    GOLD
+    PICKUP
+    DRINK
+    UPGRADE
+    LEVELUP
+    STAIRS
+    DIE
+    WIN
+
+struct SoundEvent:
+    id: int
+    x: int
+    y: int
+
+impl SoundEvent:
+    init(id: int, x: int, y: int):
+        this.id = id
+        this.x = x
+        this.y = y
+
 struct Monster:
     kind: int
     x: mut int

@@ -24,6 +24,7 @@ struct Game:
     choosing: mut bool     
     popups: mut List<Popup>
     kills: mut int
+    sounds: List<SoundEvent>
 
 func sign(v: int) -> int:
     if v > 0:
@@ -51,6 +52,10 @@ impl Game:
         this.choosing = false
         this.popups = init List<Popup>()
         this.kills = 0
+        this.sounds = init List<SoundEvent>()
+
+    func emit(id: int, x: int, y: int):
+        this.sounds.add(init SoundEvent(id, x, y))
 
     func isOver() -> bool:
         return this.won or this.hero.hp <= 0
@@ -164,6 +169,7 @@ impl Game:
         this.popups.add(init Popup(this.hero.x, this.hero.y, damage, true))
         this.hero.flash = 10
         this.hero.safe = 18
+        this.emit(Sfx.DIE if this.hero.hp <= 0 else Sfx.HURT, this.hero.x, this.hero.y)
         this.message = source + " for " + damage + "!"
 
     func gainXp(amount: int):
@@ -177,6 +183,7 @@ impl Game:
                 this.hero.hp = this.hero.maxHp
             this.hero.attack += 2
             this.message = "You reach level " + this.hero.rank + "!"
+            this.emit(Sfx.LEVELUP, this.hero.x, this.hero.y)
 
     func strike(x: int, y: int):
         index = this.monsterAt(x, y)
@@ -186,6 +193,7 @@ impl Game:
         m = this.monsters.get(index)
         damage = this.hero.attack + this.rng.nextInt(0, 3)
         m.hp -= damage
+        this.emit(Sfx.HIT, x, y)
         this.popups.add(init Popup(x, y, damage, false))
         m.awake = true
         m.flash = 8
@@ -193,14 +201,17 @@ impl Game:
 
         if m.hp <= 0:
             this.kills += 1
+            this.emit(Sfx.KILL, x, y)
             if m.kind == Kind.DRAGON:
                 this.won = true
+                this.emit(Sfx.WIN, this.hero.x, this.hero.y)
             this.gainXp(monsterXp(m.kind))
 
     func swing():
         if this.hero.attackWait > 0:
             return
         this.hero.attackWait = this.hero.swingTime
+        this.emit(Sfx.SWING, this.hero.x, this.hero.y)
 
         fx = this.hero.faceX
         fy = this.hero.faceY
@@ -219,6 +230,7 @@ impl Game:
 
             item.taken = true
             this.items.set(i, item)
+            this.emit(Sfx.GOLD if item.kind == Loot.GOLD else Sfx.PICKUP, this.hero.x, this.hero.y)
 
             if item.kind == Loot.POTION:
                 this.hero.potions += 1
@@ -266,6 +278,7 @@ impl Game:
             if this.hero.hp > this.hero.maxHp:
                 this.hero.hp = this.hero.maxHp
             this.message = "You drink a potion."
+            this.emit(Sfx.DRINK, this.hero.x, this.hero.y)
 
         moving = input.dx != 0 or input.dy != 0
         if moving:
@@ -276,6 +289,7 @@ impl Game:
         if input.dash and this.hero.dashWait == 0:
             this.hero.dashWait = this.hero.dashTime
             this.hero.safe = 16
+            this.emit(Sfx.DASH, this.hero.x, this.hero.y)
             for _ in range(3):
                 if not this.stepHero(this.hero.faceX, this.hero.faceY):
                     break
@@ -295,6 +309,7 @@ impl Game:
             if this.hero.hp > this.hero.maxHp:
                 this.hero.hp = this.hero.maxHp
             this.descend()
+            this.emit(Sfx.STAIRS, this.hero.x, this.hero.y)
             this.message = "You go down to floor " + this.depth + "."
             this.choosing = true
 
@@ -341,6 +356,7 @@ impl Game:
         ranged = m.kind == Kind.ARCHER or m.kind == Kind.DRAGON
         if ranged and (m.aimX != 0 or m.aimY != 0):
             this.shots.add(init Shot(m.x, m.y, m.aimX, m.aimY, m.kind == Kind.DRAGON))
+            this.emit(Sfx.FIRE if m.kind == Kind.DRAGON else Sfx.ARROW, m.x, m.y)
         else if Math::abs(this.hero.x - m.x) + Math::abs(this.hero.y - m.y) == 1:
             this.hurtHero(monsterAttack(m.kind), "A monster hits you")
 
@@ -351,6 +367,8 @@ impl Game:
         if not m.awake:
             if this.level.canSee(m.x, m.y, this.hero.x, this.hero.y):
                 m.awake = true
+                if m.kind == Kind.DRAGON:
+                    this.emit(Sfx.ROAR, m.x, m.y)
             return
 
         if m.windup > 0:
@@ -423,6 +441,7 @@ impl Game:
             this.message = "You feel quicker."
 
         this.choosing = false
+        this.emit(Sfx.UPGRADE, this.hero.x, this.hero.y)
 
     func score() -> int:
         points: mut = this.hero.gold + this.kills * 10 + this.depth * 50

@@ -2,12 +2,14 @@ using collections.list
 using graphics
 using graphics.keys
 using clock.time
+using audio
 
 using creatures in self
 using game in self
 using bot in self
 using render in self
 using scores in self
+using sounds in self
 
 
 global BOT_REACTION: int = 6
@@ -61,10 +63,13 @@ func menuKey() -> int:
         return 82
     if isKeyPressed(Keys::KEY_T):
         return 84
+    if isKeyPressed(Keys::KEY_M):
+        return 77
     return 0
 
 func main() -> int:
     screen = createScreen(WINDOW_W, WINDOW_H, "Dungeon")
+    bank = init SoundBank()
 
     best: mut = loadBest()
     difficulty: mut = 1
@@ -105,6 +110,9 @@ func main() -> int:
             key = 0
         lastKey = menuKey()
 
+        if key == 77:
+            bank.toggleMute()
+
         start: mut = false
         if onTitle:
             if key >= 49 and key <= 51:
@@ -115,6 +123,7 @@ func main() -> int:
                 start = true
             else if key == 84:
                 onTitle = true
+                stopAllVoices()
             else if key == 9:
                 paused = not paused
             else if key == 66:
@@ -123,6 +132,7 @@ func main() -> int:
                 game.chooseUpgrade(key - 48)
 
         if start:
+            stopAllVoices()
             game = newGame(Time::millis(), difficulty)
             onTitle = false
             paused = false
@@ -157,6 +167,8 @@ func main() -> int:
             else:
                 game.update(input)
 
+        bank.playQueued(game)
+
         
         if game.isOver() and not scored:
             scored = true
@@ -173,5 +185,7 @@ func main() -> int:
         if spent < TICK:
             Time::sleep(TICK - spent)
 
+    bank.free()
+    shutdownAudio()
     closeScreen(screen)
     return 0
