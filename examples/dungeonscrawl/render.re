@@ -5,73 +5,162 @@ using level in self
 using creatures in self
 using game in self
 
-global CELL: int = 24
 global WINDOW_W: int = 1152   
-global MAP_H: int = 432       
 global WINDOW_H: int = 530
+global BASE: int = 24         
+global HUD_H: int = 98        
+global MIN_CELL: int = 12
+
+struct View:
+    width: int
+    cell: int      
+    left: int      
+    top: int
+    mapW: int
+    mapH: int
+    hudX: int
+    hudY: int
+
+
+func makeView(screen: anyptr) -> View:
+    width = getScreenWidth(screen)
+    height = getScreenHeight(screen)
+
+    cell: mut = width / WIDTH
+    if (height - HUD_H) / HEIGHT < cell:
+        cell = (height - HUD_H) / HEIGHT
+    if cell < MIN_CELL:
+        cell = MIN_CELL
+
+    mapW = cell * WIDTH
+    mapH = cell * HEIGHT
+    left: mut = (width - mapW) / 2
+    if left < 0:
+        left = 0
+    top: mut = (height - mapH - HUD_H) / 2
+    if top < 0:
+        top = 0
+    hudX: mut = (width - WINDOW_W) / 2
+    if hudX < 0:
+        hudX = 0
+
+    return init View(width, cell, left, top, mapW, mapH, hudX, top + mapH)
+
+
+func sz(v: View, n: int) -> int:
+    return n * v.cell / BASE
+
+func sx(v: View, x: int) -> int:
+    return v.left + x * v.cell
+
+func sy(v: View, y: int) -> int:
+    return v.top + y * v.cell
+
+func box(screen: anyptr, v: View, px: int, py: int, x: int, y: int, w: int, h: int):
+    fillScreenRect(screen, px + sz(v, x), py + sz(v, y), sz(v, x + w) - sz(v, x), sz(v, y + h) - sz(v, y))
+
+func disc(screen: anyptr, v: View, px: int, py: int, x: int, y: int, r: int):
+    fillScreenCircle(screen, px + sz(v, x), py + sz(v, y), sz(v, r))
+
+func tri(screen: anyptr, v: View, px: int, py: int, x1: int, y1: int, x2: int, y2: int, x3: int, y3: int):
+    fillScreenTriangle(screen, px + sz(v, x1), py + sz(v, y1), px + sz(v, x2), py + sz(v, y2), px + sz(v, x3), py + sz(v, y3))
+
+func stroke(screen: anyptr, v: View, px: int, py: int, x1: int, y1: int, x2: int, y2: int):
+    drawScreenLine(screen, px + sz(v, x1), py + sz(v, y1), px + sz(v, x2), py + sz(v, y2))
 
 func color(screen: anyptr, r: int, g: int, b: int):
     setScreenColor(screen, r, g, b, 255)
 
-func drawTile(screen: anyptr, tile: int, px: int, py: int, lit: bool):
+
+func drawRun(screen: anyptr, v: View, tile: int, lit: bool, x: int, y: int, count: int):
+    size = v.cell
+    px = sx(v, x)
+    py = sy(v, y)
+    width = count * size
+
     if tile == WALL:
         if lit:
             color(screen, 120, 92, 70)
         else:
             color(screen, 50, 46, 62)
-        fillScreenRect(screen, px, py, CELL, CELL)
-        
+        fillScreenRect(screen, px, py, width, size)
+
         if lit:
             color(screen, 80, 60, 46)
         else:
             color(screen, 34, 32, 44)
-        drawScreenLine(screen, px, py + CELL / 2, px + CELL - 1, py + CELL / 2)
-        drawScreenLine(screen, px + CELL / 2, py, px + CELL / 2, py + CELL / 2)
-        drawScreenLine(screen, px, py + CELL - 1, px + CELL - 1, py + CELL - 1)
+        drawScreenLine(screen, px, py + size / 2, px + width - 1, py + size / 2)
+        drawScreenLine(screen, px, py + size - 1, px + width - 1, py + size - 1)
+        for i in range(count):
+            mid = px + i * size + size / 2
+            drawScreenLine(screen, mid, py, mid, py + size / 2)
         return
 
     if lit:
         color(screen, 48, 42, 38)
     else:
         color(screen, 22, 22, 30)
-    fillScreenRect(screen, px, py, CELL - 1, CELL - 1)
+    fillScreenRect(screen, px, py, width, size - 1)
 
     if tile == STAIRS:
         if lit:
             color(screen, 90, 220, 120)
         else:
             color(screen, 40, 100, 60)
-        for i in range(4):
-            fillScreenRect(screen, px + 3 + i * 4, py + 4 + i * 4, CELL - 6 - i * 4, 3)
+        for n in range(count):
+            for i in range(4):
+                box(screen, v, px + n * size, py, 3 + i * 4, 4 + i * 4, 18 - i * 4, 3)
 
-func drawLoot(screen: anyptr, kind: int, px: int, py: int):
+
+func drawMap(screen: anyptr, v: View, game: Game):
+    for y in range(HEIGHT):
+        start: mut = 0
+        current: mut = 0
+
+        for x in range(WIDTH + 1):
+            state: mut = 0
+            if x < WIDTH:
+                index = y * WIDTH + x
+                lit = canSee(game.level, game.hero.x, game.hero.y, x, y)
+                if lit:
+                    game.level.seen.set(index, true)
+                if game.level.seen.get(index):
+                    state = tileAt(game.level, x, y) * 2 + (2 if lit else 1)
+
+            if state != current:
+                if current != 0:
+                    drawRun(screen, v, (current - 1) / 2, current % 2 == 0, start, y, x - start)
+                start = x
+                current = state
+
+func drawLoot(screen: anyptr, v: View, kind: int, px: int, py: int):
     if kind == Loot.POTION:
         color(screen, 220, 60, 90)
-        fillScreenCircle(screen, px + 12, py + 15, 6)
+        disc(screen, v, px, py, 12, 15, 6)
         color(screen, 210, 210, 220)
-        fillScreenRect(screen, px + 10, py + 4, 4, 6)
+        box(screen, v, px, py, 10, 4, 4, 6)
     else if kind == Loot.GOLD:
         color(screen, 240, 195, 40)
-        fillScreenCircle(screen, px + 9, py + 15, 5)
-        fillScreenCircle(screen, px + 15, py + 11, 5)
+        disc(screen, v, px, py, 9, 15, 5)
+        disc(screen, v, px, py, 15, 11, 5)
     else if kind == Loot.SWORD:
         color(screen, 205, 215, 230)
-        fillScreenTriangle(screen, px + 12, py + 2, px + 9, py + 15, px + 15, py + 15)
+        tri(screen, v, px, py, 12, 2, 9, 15, 15, 15)
         color(screen, 170, 120, 60)
-        fillScreenRect(screen, px + 6, py + 15, 12, 3)
-        fillScreenRect(screen, px + 10, py + 18, 4, 4)
+        box(screen, v, px, py, 6, 15, 12, 3)
+        box(screen, v, px, py, 10, 18, 4, 4)
     else:
         color(screen, 90, 140, 220)
-        fillScreenRect(screen, px + 6, py + 4, 12, 9)
-        fillScreenTriangle(screen, px + 6, py + 13, px + 18, py + 13, px + 12, py + 21)
+        box(screen, v, px, py, 6, 4, 12, 9)
+        tri(screen, v, px, py, 6, 13, 18, 13, 12, 21)
 
-func drawHero(screen: anyptr, px: int, py: int):
+func drawHero(screen: anyptr, v: View, px: int, py: int):
     color(screen, 60, 170, 230)
-    fillScreenRect(screen, px + 7, py + 11, 10, 10)
+    box(screen, v, px, py, 7, 11, 10, 10)
     color(screen, 240, 200, 160)
-    fillScreenCircle(screen, px + 12, py + 7, 5)
+    disc(screen, v, px, py, 12, 7, 5)
     color(screen, 220, 225, 235)
-    fillScreenRect(screen, px + 19, py + 3, 2, 14)
+    box(screen, v, px, py, 19, 3, 2, 14)
 
 
 func body(screen: anyptr, m: Monster, r: int, g: int, b: int):
@@ -80,129 +169,138 @@ func body(screen: anyptr, m: Monster, r: int, g: int, b: int):
     else:
         color(screen, r, g, b)
 
-func drawMonster(screen: anyptr, m: Monster, px: int, py: int):
+func drawMonster(screen: anyptr, v: View, m: Monster, px: int, py: int):
     if m.kind == Kind.RAT:
         body(screen, m, 150, 135, 130)
-        fillScreenCircle(screen, px + 11, py + 16, 5)
-        fillScreenCircle(screen, px + 17, py + 14, 3)
-        drawScreenLine(screen, px + 2, py + 12, px + 7, py + 16)
+        disc(screen, v, px, py, 11, 16, 5)
+        disc(screen, v, px, py, 17, 14, 3)
+        stroke(screen, v, px, py, 2, 12, 7, 16)
     else if m.kind == Kind.GOBLIN:
         body(screen, m, 110, 190, 70)
-        fillScreenCircle(screen, px + 12, py + 11, 6)
-        fillScreenTriangle(screen, px + 2, py + 6, px + 8, py + 9, px + 7, py + 13)
-        fillScreenTriangle(screen, px + 22, py + 6, px + 16, py + 9, px + 17, py + 13)
-        fillScreenRect(screen, px + 8, py + 16, 8, 6)
+        disc(screen, v, px, py, 12, 11, 6)
+        tri(screen, v, px, py, 2, 6, 8, 9, 7, 13)
+        tri(screen, v, px, py, 22, 6, 16, 9, 17, 13)
+        box(screen, v, px, py, 8, 16, 8, 6)
     else if m.kind == Kind.ARCHER:
         body(screen, m, 215, 210, 190)
-        fillScreenCircle(screen, px + 9, py + 8, 5)
-        fillScreenRect(screen, px + 7, py + 13, 5, 9)
+        disc(screen, v, px, py, 9, 8, 5)
+        box(screen, v, px, py, 7, 13, 5, 9)
         color(screen, 170, 120, 60)
-        drawScreenLine(screen, px + 16, py + 4, px + 21, py + 12)
-        drawScreenLine(screen, px + 21, py + 12, px + 16, py + 20)
-        drawScreenLine(screen, px + 16, py + 4, px + 16, py + 20)
+        stroke(screen, v, px, py, 16, 4, 21, 12)
+        stroke(screen, v, px, py, 21, 12, 16, 20)
+        stroke(screen, v, px, py, 16, 4, 16, 20)
     else if m.kind == Kind.ORC:
         body(screen, m, 70, 130, 60)
-        fillScreenRect(screen, px + 4, py + 6, 16, 16)
+        box(screen, v, px, py, 4, 6, 16, 16)
         color(screen, 240, 240, 220)
-        fillScreenTriangle(screen, px + 7, py + 18, px + 9, py + 13, px + 11, py + 18)
-        fillScreenTriangle(screen, px + 13, py + 18, px + 15, py + 13, px + 17, py + 18)
+        tri(screen, v, px, py, 7, 18, 9, 13, 11, 18)
+        tri(screen, v, px, py, 13, 18, 15, 13, 17, 18)
     else:
         body(screen, m, 210, 50, 40)
-        fillScreenTriangle(screen, px, py + 2, px + 10, py + 10, px + 2, py + 17)
-        fillScreenTriangle(screen, px + 23, py + 2, px + 14, py + 10, px + 22, py + 17)
-        fillScreenCircle(screen, px + 12, py + 13, 8)
+        tri(screen, v, px, py, 0, 2, 10, 10, 2, 17)
+        tri(screen, v, px, py, 23, 2, 14, 10, 22, 17)
+        disc(screen, v, px, py, 12, 13, 8)
 
     color(screen, 255, 230, 60)
     if m.kind != Kind.RAT and m.kind != Kind.ARCHER:
-        fillScreenRect(screen, px + 9, py + 9, 2, 2)
-        fillScreenRect(screen, px + 14, py + 9, 2, 2)
+        box(screen, v, px, py, 9, 9, 2, 2)
+        box(screen, v, px, py, 14, 9, 2, 2)
 
     
     if m.windup > 0:
         color(screen, 255, 50, 40)
-        drawScreenRect(screen, px, py, CELL, CELL)
-        drawScreenRect(screen, px + 1, py + 1, CELL - 2, CELL - 2)
+        drawScreenRect(screen, px, py, v.cell, v.cell)
+        drawScreenRect(screen, px + 1, py + 1, v.cell - 2, v.cell - 2)
 
     if m.hp < m.maxHp:
         color(screen, 90, 20, 20)
-        fillScreenRect(screen, px + 2, py, CELL - 4, 3)
+        box(screen, v, px, py, 2, 0, 20, 3)
         color(screen, 240, 70, 60)
-        fillScreenRect(screen, px + 2, py, (CELL - 4) * m.hp / m.maxHp, 3)
+        fillScreenRect(screen, px + sz(v, 2), py, sz(v, 20) * m.hp / m.maxHp, sz(v, 3))
 
 
-func drawAim(screen: anyptr, game: Game, m: Monster):
+func drawAim(screen: anyptr, v: View, game: Game, m: Monster):
     color(screen, 190, 60, 50)
     for i in range(1, 10):
         x = m.x + m.aimX * i
         y = m.y + m.aimY * i
         if isWall(game, x, y):
             break
-        fillScreenRect(screen, x * CELL + 11, y * CELL + 11, 3, 3)
+        box(screen, v, sx(v, x), sy(v, y), 11, 11, 3, 3)
 
-func drawShot(screen: anyptr, s: Shot):
-    px = s.x * CELL + 12
-    py = s.y * CELL + 12
+func drawShot(screen: anyptr, v: View, s: Shot):
+    px = sx(v, s.x) + sz(v, 12)
+    py = sy(v, s.y) + sz(v, 12)
     if s.fire:
         color(screen, 250, 120, 30)
-        fillScreenCircle(screen, px, py, 8)
+        fillScreenCircle(screen, px, py, sz(v, 8))
         color(screen, 255, 225, 90)
-        fillScreenCircle(screen, px, py, 4)
+        fillScreenCircle(screen, px, py, sz(v, 4))
     else:
         color(screen, 235, 225, 200)
-        drawScreenLine(screen, px - s.dx * 9, py - s.dy * 9, px + s.dx * 7, py + s.dy * 7)
-        fillScreenCircle(screen, px + s.dx * 7, py + s.dy * 7, 2)
+        drawScreenLine(screen, px - s.dx * sz(v, 9), py - s.dy * sz(v, 9), px + s.dx * sz(v, 7), py + s.dy * sz(v, 7))
+        fillScreenCircle(screen, px + s.dx * sz(v, 7), py + s.dy * sz(v, 7), sz(v, 2))
 
 
-func drawSwing(screen: anyptr, game: Game):
+func drawSwing(screen: anyptr, v: View, game: Game):
     h = game.hero
     if h.attackWait < h.swingTime - 7:
         return
     color(screen, 235, 240, 255)
-    cx = (h.x + h.faceX) * CELL + 12
-    cy = (h.y + h.faceY) * CELL + 12
-    sx = h.faceY if h.faceY >= 0 else -h.faceY
-    sy = h.faceX if h.faceX >= 0 else -h.faceX
-    drawScreenLine(screen, cx - sx * 30, cy - sy * 30, cx + h.faceX * 6, cy + h.faceY * 6)
-    drawScreenLine(screen, cx + h.faceX * 6, cy + h.faceY * 6, cx + sx * 30, cy + sy * 30)
+    cx = sx(v, h.x + h.faceX) + sz(v, 12)
+    cy = sy(v, h.y + h.faceY) + sz(v, 12)
+    wx = h.faceY if h.faceY >= 0 else -h.faceY
+    wy = h.faceX if h.faceX >= 0 else -h.faceX
+    reach = sz(v, 30)
+    tipX = cx + h.faceX * sz(v, 6)
+    tipY = cy + h.faceY * sz(v, 6)
+    drawScreenLine(screen, cx - wx * reach, cy - wy * reach, tipX, tipY)
+    drawScreenLine(screen, tipX, tipY, cx + wx * reach, cy + wy * reach)
 
-func drawReady(screen: anyptr, caption: str, wait: int, full: int, x: int):
+func drawReady(screen: anyptr, v: View, caption: str, wait: int, full: int, x: int):
     color(screen, 45, 45, 60)
-    fillScreenRect(screen, x, MAP_H + 68, 90, 8)
+    fillScreenRect(screen, v.hudX + x, v.hudY + 68, 90, 8)
     if wait == 0:
         color(screen, 90, 220, 120)
     else:
         color(screen, 120, 120, 140)
-    fillScreenRect(screen, x, MAP_H + 68, 90 * (full - wait) / full, 8)
+    
+    filled: mut = full - wait
+    if filled < 0:
+        filled = 0
+    fillScreenRect(screen, v.hudX + x, v.hudY + 68, 90 * filled / full, 8)
     color(screen, 190, 190, 200)
-    drawScreenText(screen, caption, x, MAP_H + 82)
+    drawScreenText(screen, caption, v.hudX + x, v.hudY + 82)
 
-func drawHud(screen: anyptr, game: Game, botOn: bool):
+func drawHud(screen: anyptr, v: View, game: Game, botOn: bool):
     h = game.hero
     shownHp = h.hp if h.hp > 0 else 0
+    x = v.hudX
+    y = v.hudY
 
     color(screen, 90, 20, 30)
-    fillScreenRect(screen, 16, MAP_H + 14, 200, 14)
+    fillScreenRect(screen, x + 16, y + 14, 200, 14)
     color(screen, 220, 60, 70)
-    fillScreenRect(screen, 16, MAP_H + 14, 200 * shownHp / h.maxHp, 14)
+    fillScreenRect(screen, x + 16, y + 14, 200 * shownHp / h.maxHp, 14)
 
     color(screen, 235, 235, 235)
-    drawScreenText(screen, "HP " + shownHp + "/" + h.maxHp, 230, MAP_H + 14)
-    drawScreenText(screen, "Floor " + game.depth + "/" + LAST_FLOOR + "    Level " + h.rank + "    Attack " + h.attack + "    Defense " + h.defense + "    Potions " + h.potions + "    Gold " + h.gold, 330, MAP_H + 14)
+    drawScreenText(screen, "HP " + shownHp + "/" + h.maxHp, x + 230, y + 14)
+    drawScreenText(screen, "Floor " + game.depth + "/" + LAST_FLOOR + "    Level " + h.rank + "    Attack " + h.attack + "    Defense " + h.defense + "    Potions " + h.potions + "    Gold " + h.gold, x + 330, y + 14)
 
     color(screen, 250, 220, 120)
-    drawScreenText(screen, game.message, 16, MAP_H + 42)
+    drawScreenText(screen, game.message, x + 16, y + 42)
 
-    drawReady(screen, "SWORD", h.attackWait, h.swingTime, 16)
-    drawReady(screen, "DASH", h.dashWait, h.dashTime, 126)
+    drawReady(screen, v, "SWORD", h.attackWait, h.swingTime, 16)
+    drawReady(screen, v, "DASH", h.dashWait, h.dashTime, 126)
 
     color(screen, 150, 150, 165)
-    drawScreenText(screen, "WASD/arrows: move   Space: swing   Shift: dash   P: potion   Tab: pause   B: bot   R: restart", 250, MAP_H + 72)
+    drawScreenText(screen, "WASD/arrows: move   Space: swing   Shift: dash   P: potion   Tab: pause   B: bot   R: restart", x + 250, y + 72)
 
     if botOn:
         color(screen, 90, 220, 250)
-        drawScreenText(screen, "BOT IS PLAYING", WINDOW_W - 140, MAP_H + 42)
+        drawScreenText(screen, "BOT IS PLAYING", x + WINDOW_W - 140, y + 42)
 
-func drawPopups(screen: anyptr, game: Game):
+func drawPopups(screen: anyptr, v: View, game: Game):
     for i in range(len(game.popups)):
         p = game.popups.get(i)
         if p.age >= 40:
@@ -211,91 +309,90 @@ func drawPopups(screen: anyptr, game: Game):
             color(screen, 255, 90, 90)
         else:
             color(screen, 255, 240, 150)
-        drawScreenText(screen, intToStr(p.amount), p.x * CELL + 7, p.y * CELL - p.age / 3)
+        drawScreenText(screen, intToStr(p.amount), sx(v, p.x) + sz(v, 7), sy(v, p.y) - sz(v, p.age / 3))
 
 
-func panel(screen: anyptr, w: int, h: int):
+func panel(screen: anyptr, v: View, w: int, h: int):
+    x = v.left + v.mapW / 2 - w / 2
+    y = v.top + v.mapH / 2 - h / 2
     color(screen, 8, 8, 14)
-    fillScreenRect(screen, WINDOW_W / 2 - w / 2, MAP_H / 2 - h / 2, w, h)
+    fillScreenRect(screen, x, y, w, h)
     color(screen, 250, 220, 120)
-    drawScreenRect(screen, WINDOW_W / 2 - w / 2, MAP_H / 2 - h / 2, w, h)
+    drawScreenRect(screen, x, y, w, h)
 
-func line(screen: anyptr, text: str, y: int):
+func line(screen: anyptr, v: View, text: str, offset: int):
     
-    drawScreenText(screen, text, WINDOW_W / 2 - len(text) * 3, y)
+    drawScreenText(screen, text, v.left + v.mapW / 2 - len(text) * 3, v.top + v.mapH / 2 + offset)
 
 func drawTitle(screen: anyptr, best: int):
+    v = makeView(screen)
     color(screen, 10, 10, 16)
     clearScreen(screen)
-    panel(screen, 520, 260)
+    panel(screen, v, 520, 260)
 
     color(screen, 210, 50, 40)
-    line(screen, "D U N G E O N", 120)
+    line(screen, v, "D U N G E O N", -96)
     color(screen, 235, 235, 235)
-    line(screen, "Five floors. One dragon. Keep moving.", 160)
-    line(screen, "1: Easy      2: Normal      3: Hard", 210)
+    line(screen, v, "Five floors. One dragon. Keep moving.", -56)
+    line(screen, v, "1: Easy      2: Normal      3: Hard", -6)
     color(screen, 250, 220, 120)
-    line(screen, "Best score: " + best, 260)
+    line(screen, v, "Best score: " + best, 44)
     color(screen, 150, 150, 165)
-    line(screen, "Press 1, 2 or 3 to start, Esc to quit", 300)
+    line(screen, v, "Press 1, 2 or 3 to start, Esc to quit", 84)
     presentScreen(screen)
 
-func render(screen: anyptr, game: Game, botOn: bool, paused: bool, best: int):
+func render(screen: anyptr, game: Game, botOn: bool, paused: bool, best: int, frameMs: int):
+    v = makeView(screen)
     color(screen, 10, 10, 16)
     clearScreen(screen)
 
-    for y in range(HEIGHT):
-        for x in range(WIDTH):
-            index = y * WIDTH + x
-            lit = canSee(game.level, game.hero.x, game.hero.y, x, y)
-            if lit:
-                game.level.seen.set(index, true)
-            if game.level.seen.get(index):
-                drawTile(screen, tileAt(game.level, x, y), x * CELL, y * CELL, lit)
+    drawMap(screen, v, game)
 
     
     for i in range(len(game.items)):
         item = game.items.get(i)
         if not item.taken and canSee(game.level, game.hero.x, game.hero.y, item.x, item.y):
-            drawLoot(screen, item.kind, item.x * CELL, item.y * CELL)
+            drawLoot(screen, v, item.kind, sx(v, item.x), sy(v, item.y))
 
     for i in range(len(game.monsters)):
         m = game.monsters.get(i)
         if m.hp > 0 and canSee(game.level, game.hero.x, game.hero.y, m.x, m.y):
             if m.windup > 0 and (m.aimX != 0 or m.aimY != 0):
-                drawAim(screen, game, m)
-            drawMonster(screen, m, m.x * CELL, m.y * CELL)
+                drawAim(screen, v, game, m)
+            drawMonster(screen, v, m, sx(v, m.x), sy(v, m.y))
 
     for i in range(len(game.shots)):
         s = game.shots.get(i)
         if s.alive and canSee(game.level, game.hero.x, game.hero.y, s.x, s.y):
-            drawShot(screen, s)
+            drawShot(screen, v, s)
 
     
     if game.hero.flash % 4 < 2:
-        drawHero(screen, game.hero.x * CELL, game.hero.y * CELL)
-    drawSwing(screen, game)
-    drawHud(screen, game, botOn)
+        drawHero(screen, v, sx(v, game.hero.x), sy(v, game.hero.y))
+    drawSwing(screen, v, game)
+    drawHud(screen, v, game, botOn)
+    color(screen, 150, 150, 165)
+    drawScreenText(screen, "Draw " + frameMs + " ms", v.hudX + WINDOW_W - 140, v.hudY + 14 + 68)
 
-    drawPopups(screen, game)
+    drawPopups(screen, v, game)
 
     if isOver(game):
-        panel(screen, 420, 130)
+        panel(screen, v, 420, 130)
         title: mut = "YOU DIED"
         if game.won:
             title = "THE DRAGON IS DEAD. YOU WIN!"
-        line(screen, title, MAP_H / 2 - 40)
-        line(screen, "Score " + score(game) + "    Best " + best, MAP_H / 2 - 8)
-        line(screen, "R: play again    T: title screen", MAP_H / 2 + 28)
+        line(screen, v, title, -40)
+        line(screen, v, "Score " + score(game) + "    Best " + best, -8)
+        line(screen, v, "R: play again    T: title screen", 28)
     else if game.choosing:
-        panel(screen, 460, 170)
-        line(screen, "Choose an upgrade", MAP_H / 2 - 60)
-        line(screen, "1: Vitality  (+15 max HP, heal 25)", MAP_H / 2 - 24)
-        line(screen, "2: Strength  (+3 attack)", MAP_H / 2 + 4)
-        line(screen, "3: Agility   (faster dash and sword)", MAP_H / 2 + 32)
+        panel(screen, v, 460, 170)
+        line(screen, v, "Choose an upgrade", -60)
+        line(screen, v, "1: Vitality  (+15 max HP, heal 25)", -24)
+        line(screen, v, "2: Strength  (+3 attack)", 4)
+        line(screen, v, "3: Agility   (faster dash and sword)", 32)
     else if paused:
-        panel(screen, 300, 80)
-        line(screen, "PAUSED", MAP_H / 2 - 18)
-        line(screen, "Tab to continue", MAP_H / 2 + 10)
+        panel(screen, v, 300, 80)
+        line(screen, v, "PAUSED", -18)
+        line(screen, v, "Tab to continue", 10)
 
     presentScreen(screen)

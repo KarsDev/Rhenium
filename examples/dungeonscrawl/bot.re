@@ -4,7 +4,6 @@ using level in self
 using creatures in self
 using game in self
 
-
 func threatened(game: Game, x: int, y: int) -> bool:
     for i in range(len(game.shots)):
         s = game.shots.get(i)
@@ -27,7 +26,6 @@ func wanted(game: Game, x: int, y: int) -> bool:
         if not item.taken and item.x == x and item.y == y:
             return true
     return false
-
 
 func route(game: Game) -> int:
     offsets = [1, -1, WIDTH, -WIDTH]
@@ -79,7 +77,6 @@ func botInput(game: Game) -> Input:
     h = game.hero
 
     input.potion = h.hp < h.maxHp / 2
-
     
     if threatened(game, h.x, h.y):
         for d in range(4):
@@ -90,7 +87,6 @@ func botInput(game: Game) -> Input:
                 input.dy = offY[d]
                 return input
 
-    
     for d in range(4):
         index = monsterAt(game, h.x + offX[d], h.y + offY[d])
         if index == -1:
@@ -112,7 +108,6 @@ func botInput(game: Game) -> Input:
             input.dy = offY[d]
         return input
 
-    
     d = route(game)
     if d != -1:
         input.dx = offX[d]

@@ -55,6 +55,8 @@ func monsterAt(game: Game, x: int, y: int) -> int:
 func addMonster(game: Game, kind: int, x: int, y: int):
     if isWall(game, x, y) or monsterAt(game, x, y) != -1:
         return
+    if x == game.hero.x and y == game.hero.y:
+        return
     base = monsterHealth(kind) + (game.depth - 1) * monsterHealth(kind) / 6
     hp = base * toughness(game) / 100
     game.monsters.add(init Monster(kind, x, y, hp, hp, false, 30, 0, 0, 0, 0))
@@ -142,7 +144,26 @@ func newGame(seed: long, difficulty: int) -> Game:
     for _ in range(WIDTH * HEIGHT):
         dist.add(9999)
 
-    game = init Game(init Random(seed), hero, empty, init List<Monster>(), init List<Shot>(), init List<Item>(), dist, init List<int>(WIDTH * HEIGHT), 0, "Slay the dragon on floor 5.", false, 0, -1, difficulty, false, init List<Popup>(), 0)
+    game = init Game(                         \
+        init Random(seed),                    \
+        hero,                                 \
+        empty,                                \
+        init List<Monster>(),                 \
+        init List<Shot>(),                    \
+        init List<Item>(),                    \
+        dist,                                 \
+        init List<int>(WIDTH * HEIGHT),       \
+        0,                                    \
+        "Slay the dragon on floor 5.",        \
+        false,                                \
+        0,                                    \
+        -1,                                   \
+        difficulty,                           \
+        false,                                \
+        init List<Popup>(),                   \
+        0                                    
+    )
+
     descend(game)
     return game
 
@@ -230,7 +251,6 @@ func pickUp(game: Game):
             game.hero.defense += 1
             game.message = "Better armour! Defense +1."
 
-
 func stepHero(game: Game, dx: int, dy: int) -> bool:
     x = game.hero.x + dx
     y = game.hero.y + dy
@@ -276,6 +296,8 @@ func heroUpdate(game: Game, input: Input):
         for _ in range(3):
             if not stepHero(game, game.hero.faceX, game.hero.faceY):
                 break
+            if tileAt(game.level, game.hero.x, game.hero.y) == STAIRS:
+                break
     else if moving and game.hero.moveWait == 0:
         if monsterAt(game, game.hero.x + input.dx, game.hero.y + input.dy) != -1:
             swing(game)
@@ -292,7 +314,6 @@ func heroUpdate(game: Game, input: Input):
         descend(game)
         game.message = "You go down to floor " + game.depth + "."
         game.choosing = true
-
 
 func lineOfFire(game: Game, x: int, y: int) -> bool:
     hx = game.hero.x
@@ -395,12 +416,11 @@ func shotsUpdate(game: Game):
         if s.alive and s.x == game.hero.x and s.y == game.hero.y:
             s.alive = false
             if s.fire:
-                hurtHero(game, 19, "Dragon fire burns you")
+                hurtHero(game, monsterAttack(Kind.DRAGON), "Dragon fire burns you")
             else:
-                hurtHero(game, 9, "An arrow hits you")
+                hurtHero(game, monsterAttack(Kind.ARCHER), "An arrow hits you")
 
         game.shots.set(i, s)
-
 
 func chooseUpgrade(game: Game, choice: int):
     if not game.choosing or choice < 1 or choice > 3:
@@ -438,6 +458,13 @@ func update(game: Game, input: Input):
         p = game.popups.get(i)
         p.age += 1
         game.popups.set(i, p)
+
+    count = len(game.popups)
+    if count > 0:
+        newest = game.popups.get(count - 1)
+        if newest.age >= 40:
+            game.popups.clear()
+
     heroUpdate(game, input)
     if isOver(game) or game.choosing:
         return
@@ -451,7 +478,6 @@ func update(game: Game, input: Input):
 
         monsterUpdate(game, m)
         game.monsters.set(i, m)
-
         
         if m.kind == Kind.DRAGON and m.awake and game.frame % 360 == 0:
             addMonster(game, Kind.RAT, m.x + 1, m.y)

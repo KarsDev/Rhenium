@@ -63,14 +63,12 @@ struct Hero:
     swingTime: mut int  
     dashTime: mut int   
 
-
 struct Popup:
     x: int
     y: int
     amount: int
     onHero: bool
     age: mut int
-
 
 struct Input:
     dx: mut int
@@ -84,14 +82,12 @@ func monsterHealth(kind: int) -> int:
     return values[kind]
 
 func monsterAttack(kind: int) -> int:
-    values = [5, 9, 7, 15, 19]
+    values = [5, 9, 9, 15, 19]
     return values[kind]
-
 
 func monsterSpeed(kind: int) -> int:
     values = [10, 16, 24, 26, 20]
     return values[kind]
-
 
 func monsterWindup(kind: int) -> int:
     values = [12, 16, 24, 22, 26]

@@ -1,3 +1,4 @@
+using collections.list
 using graphics
 using graphics.keys
 using clock.time
@@ -10,18 +11,34 @@ using scores in self
 
 
 global BOT_REACTION: int = 6
+global TICK: int = 16          
+global MAX_STEPS: int = 5      
 
-func keyboardInput() -> Input:
+
+func keyboardInput(held: List<int>) -> Input:
     input = init Input(0, 0, false, false, false)
 
-    if isKeyPressed(Keys::KEY_W) or isKeyPressed(Keys::KEY_UP):
-        input.dy = -1
-    else if isKeyPressed(Keys::KEY_S) or isKeyPressed(Keys::KEY_DOWN):
-        input.dy = 1
-    else if isKeyPressed(Keys::KEY_A) or isKeyPressed(Keys::KEY_LEFT):
-        input.dx = -1
-    else if isKeyPressed(Keys::KEY_D) or isKeyPressed(Keys::KEY_RIGHT):
-        input.dx = 1
+    up = isKeyPressed(Keys::KEY_W) or isKeyPressed(Keys::KEY_UP)
+    below = isKeyPressed(Keys::KEY_S) or isKeyPressed(Keys::KEY_DOWN)
+    left = isKeyPressed(Keys::KEY_A) or isKeyPressed(Keys::KEY_LEFT)
+    right = isKeyPressed(Keys::KEY_D) or isKeyPressed(Keys::KEY_RIGHT)
+    down = [up, below, left, right]
+    offX = [0, 0, -1, 1]
+    offY = [-1, 1, 0, 0]
+
+    newest: mut = 0
+    for d in range(4):
+        if not down[d]:
+            held.set(d, 0)
+        else if held.get(d) == 0:
+            order = held.get(4) + 1
+            held.set(4, order)
+            held.set(d, order)
+
+        if held.get(d) > newest:
+            newest = held.get(d)
+            input.dx = offX[d]
+            input.dy = offY[d]
 
     input.attack = isKeyPressed(Keys::KEY_SPACE)
     input.dash = isKeyPressed(Keys::KEY_SHIFT)
@@ -62,8 +79,22 @@ func main() -> int:
     thought: mut = init Input(0, 0, false, false, false)
     ticks: mut = 0
 
+    held = init List<int>(5)
+    for _ in range(5):
+        held.add(0)
+
+    last: mut = Time::millis()
+    owed: mut = 0      
+    frameMs: mut = 0
+
     while isScreenRunning(screen):
         pollScreenEvents(screen)
+
+        now = Time::millis()
+        owed += cast<int>(now - last)
+        last = now
+        if owed > TICK * MAX_STEPS:
+            owed = TICK * MAX_STEPS
 
         if isKeyPressed(Keys::KEY_ESCAPE):
             break
@@ -97,14 +128,24 @@ func main() -> int:
             paused = false
             scored = false
             botUsed = false
+            thought = init Input(0, 0, false, false, false)
+            ticks = 0
 
         if onTitle:
             drawTitle(screen, best)
-            Time::sleep(16)
+            owed = 0
+            Time::sleep(TICK)
             continue
 
-        ticks += 1
-        if not paused:
+        input = keyboardInput(held)
+
+        
+        while owed >= TICK:
+            owed -= TICK
+            ticks += 1
+            if paused:
+                continue
+
             if botOn:
                 botUsed = true
                 
@@ -114,7 +155,6 @@ func main() -> int:
                     thought = botInput(game)
                 update(game, thought)
             else:
-                input = keyboardInput()
                 update(game, input)
 
         
@@ -124,8 +164,14 @@ func main() -> int:
                 best = score(game)
                 saveBest(best)
 
-        render(screen, game, botOn, paused, best)
-        Time::sleep(16)
+        drawStart = Time::millis()
+        render(screen, game, botOn, paused, best, frameMs)
+        frameMs = cast<int>(Time::millis() - drawStart)
+
+        
+        spent = cast<int>(Time::millis() - now)
+        if spent < TICK:
+            Time::sleep(TICK - spent)
 
     closeScreen(screen)
     return 0
