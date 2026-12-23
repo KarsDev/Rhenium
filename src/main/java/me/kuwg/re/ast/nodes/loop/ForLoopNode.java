@@ -3,11 +3,13 @@ package me.kuwg.re.ast.nodes.loop;
 import me.kuwg.re.ast.ASTNode;
 import me.kuwg.re.ast.nodes.blocks.BlockNode;
 import me.kuwg.re.ast.nodes.blocks.IBlockContainer;
+import me.kuwg.re.ast.nodes.function.call.StructFunctionCallNode;
 import me.kuwg.re.ast.nodes.range.RangeNode;
 import me.kuwg.re.ast.nodes.variable.VariableReference;
 import me.kuwg.re.ast.types.value.ValueNode;
 import me.kuwg.re.compiler.CompilationContext;
 import me.kuwg.re.compiler.loop.LoopContext;
+import me.kuwg.re.compiler.struct.RDefaultStruct;
 import me.kuwg.re.compiler.variable.RVariable;
 import me.kuwg.re.error.errors.loop.RValueIsNotIterableError;
 import me.kuwg.re.error.errors.variable.RVariableAlreadyExistsError;
@@ -19,6 +21,7 @@ import me.kuwg.re.type.iterable.arr.ArrayType;
 import me.kuwg.re.type.iterable.range.RangeType;
 import me.kuwg.re.type.struct.StructType;
 
+import java.util.ArrayList;
 import java.util.Map;
 
 public class ForLoopNode extends ASTNode implements IBlockContainer {
@@ -56,22 +59,22 @@ public class ForLoopNode extends ASTNode implements IBlockContainer {
         }
 
         ValueNode cloned = collection.clone();
-        cloned.compileAndGet(cctx);
-        String reg;
+        String reg = cloned.compileAndGet(cctx);
+        TypeRef type = cctx.resolveConcrete(cloned.getType(), line);
 
-        if (collection instanceof VariableReference varNode
-                && cloned.getType() instanceof ArrayType) {
+        if (type instanceof StructType st && (inherits(cctx, st, "Iterator") || inherits(cctx, st, "Iterable"))) {
+            compileIterator(cctx, st, cloned, reg);
+            return;
+        }
+
+        if (collection instanceof VariableReference varNode && type instanceof ArrayType) {
             var v = cctx.getVariable(varNode.getSimpleName());
             if (v == null) {
                 new RVariableNotFoundError(varNode.getSimpleName(), fileName, line).raise();
                 return;
             }
             reg = v.addrReg();
-        } else {
-            reg = collection.compileAndGet(cctx);
         }
-
-        TypeRef type = cloned.getType();
 
         if (!(type instanceof IterableTypeRef)) {
             new RValueIsNotIterableError(type.getName(), fileName, line).raise();
@@ -94,6 +97,141 @@ public class ForLoopNode extends ASTNode implements IBlockContainer {
         }
 
         new RValueIsNotIterableError(variable, fileName, line).raise();
+    }
+
+    private boolean inherits(final CompilationContext cctx, final StructType type, final String trait) {
+        final RDefaultStruct struct = cctx.getStruct(type.name());
+        return struct != null && struct.inherited().contains(trait);
+    }
+
+    private void compileIterator(final CompilationContext cctx, final StructType type, final ValueNode source, final String sourceReg) {
+        if (cctx.getVariable(variable) != null) {
+            new RVariableAlreadyExistsError(variable, line, fileName).raise();
+            return;
+        }
+
+        cctx.pushScope();
+
+        // A variable is used in place, anything else is first stored in a temporary
+        VariableReference iterator = source instanceof VariableReference ref
+                ? ref
+                : temporary(cctx, type, cctx.ensureValue(source, sourceReg));
+
+        if (!inherits(cctx, type, "Iterator")) {
+            final StructFunctionCallNode create = method(iterator, "iterator");
+            final String created = create.compileAndGet(cctx);
+            final TypeRef createdType = cctx.resolveConcrete(create.getType(), line);
+
+            if (!(createdType instanceof StructType createdStruct)) {
+                new RValueIsNotIterableError(createdType.getName(), fileName, line).raise();
+                return;
+            }
+
+            iterator = temporary(cctx, createdStruct, cctx.ensureValue(create, created));
+        }
+
+        final String startLabel = cctx.nextLabel("for_start");
+        final String bodyLabel = cctx.nextLabel("for_body");
+        final String endLabel = cctx.nextLabel("for_end");
+
+        // "continue" jumps straight back to the hasNext() check
+        cctx.getLoopStack().push(new LoopContext(startLabel, bodyLabel, endLabel));
+
+        cctx.emit("br label %" + startLabel);
+        cctx.emit(startLabel + ":");
+        final String hasNext = method(iterator, "hasNext").compileAndGet(cctx);
+        cctx.emit("br i1 " + hasNext + ", label %" + bodyLabel + ", label %" + endLabel);
+
+        cctx.emit(bodyLabel + ":");
+        cctx.pushIndent();
+
+        final StructFunctionCallNode next = method(iterator, "next");
+        final String nextReg = next.compileAndGet(cctx);
+        final TypeRef elemType = cctx.resolveConcrete(next.getType(), line);
+        final String llvmType = elemType.getLLVMName();
+
+        final String addr = cctx.nextAllocaName(variable);
+        cctx.emitAlloca(addr + " = alloca " + llvmType);
+        cctx.emit("store " + llvmType + " " + cctx.ensureValue(next, nextReg) + ", " + toPtr(llvmType) + " " + addr);
+
+        String value = addr;
+        if (!(elemType instanceof StructType)) {
+            value = cctx.nextRegister();
+            cctx.emit(value + " = load " + llvmType + ", " + toPtr(llvmType) + " " + addr);
+        }
+        cctx.addVariable(new RVariable(variable, true, true, elemType, addr, value, null));
+
+        block.compile(cctx);
+        cctx.emit("br label %" + startLabel);
+        cctx.popIndent();
+
+        cctx.emit(endLabel + ":");
+
+        cctx.getLoopStack().pop();
+        cctx.popScope();
+    }
+
+    private StructFunctionCallNode method(final VariableReference target, final String name) {
+        return new StructFunctionCallNode(fileName, line, target, name, new ArrayList<>());
+    }
+
+    private VariableReference temporary(final CompilationContext cctx, final StructType type, final String value) {
+        final String addr = cctx.nextAllocaName("for_iter");
+        final String llvmType = type.getLLVMName();
+
+        cctx.emitAlloca(addr + " = alloca " + llvmType);
+        cctx.emit("store " + llvmType + " " + value + ", " + toPtr(llvmType) + " " + addr);
+
+        final RVariable hidden = new RVariable(addr.substring(1), true, true, type, addr, addr, null);
+        cctx.addVariable(hidden);
+
+        return hiddenReference(hidden);
+    }
+
+    private VariableReference hiddenReference(final RVariable hidden) {
+        return new VariableReference(fileName, line) {
+            {
+                setType(hidden.type());
+            }
+
+            @Override
+            public RVariable getVariable(final CompilationContext cctx) {
+                return hidden;
+            }
+
+            @Override
+            public String compileAndGet(final CompilationContext cctx) {
+                return hidden.addrReg();
+            }
+
+            @Override
+            public void compile(final CompilationContext cctx) {
+            }
+
+            @Override
+            public String getCompleteName() {
+                return hidden.name();
+            }
+
+            @Override
+            public String getSimpleName() {
+                return hidden.name();
+            }
+
+            @Override
+            public void replaceGenerics(final Map<String, TypeRef> generics, final CompilationContext cctx) {
+            }
+
+            @Override
+            public void write(final StringBuilder sb, final String indent) {
+                sb.append(indent).append("Iterator: ").append(hidden.name()).append(NEWLINE);
+            }
+
+            @Override
+            public VariableReference clone() {
+                return this;
+            }
+        };
     }
 
     private String widen(final CompilationContext cctx, final String val, final TypeRef from, final String target) {
