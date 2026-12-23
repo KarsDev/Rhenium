@@ -357,6 +357,15 @@ for c in copied_objs:
 for _ in range(10):
   println("next")
 
+// When using collections we can use for loop directly (since they inherit the 'Iterable' trait)
+lst = init List<int>()
+lst.enqueue(1)
+lst.enqueue(2)
+lst.enqueue(3)
+
+for item in lst:
+  println(item)
+
 
 /*
 <=------------------------=>|<=>|<=-----------------------=>
