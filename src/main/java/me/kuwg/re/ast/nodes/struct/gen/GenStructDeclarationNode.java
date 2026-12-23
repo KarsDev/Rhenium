@@ -3,6 +3,7 @@ package me.kuwg.re.ast.nodes.struct.gen;
 import me.kuwg.re.ast.ASTNode;
 import me.kuwg.re.ast.types.load.TopLevelNode;
 import me.kuwg.re.compiler.CompilationContext;
+import me.kuwg.re.compiler.trait.TraitRef;
 import me.kuwg.re.compiler.variable.RStructField;
 import me.kuwg.re.error.errors.struct.RStructAlreadyExistsError;
 import me.kuwg.re.type.TypeRef;
@@ -15,11 +16,11 @@ public class GenStructDeclarationNode extends ASTNode implements TopLevelNode {
     private boolean loaded;
 
     private final String name;
-    private final List<String> inherited;
+    private final List<TraitRef> inherited;
     private final GenStructType type;
     private final List<RStructField> fields;
 
-    public GenStructDeclarationNode(final String fileName, final int line, final String name, final List<String> inherited, final GenStructType type, final List<RStructField> fields) {
+    public GenStructDeclarationNode(final String fileName, final int line, final String name, final List<TraitRef> inherited, final GenStructType type, final List<RStructField> fields) {
         super(fileName, line);
         this.name = name;
         this.inherited = inherited;
@@ -70,10 +71,12 @@ public class GenStructDeclarationNode extends ASTNode implements TopLevelNode {
         cctx.addStruct(
                 false,
                 name,
-                inherited,
+                TraitRef.names(inherited),
                 type,
                 fields
         );
+
+        cctx.setStructTraits(name, inherited);
 
         loaded = true;
     }

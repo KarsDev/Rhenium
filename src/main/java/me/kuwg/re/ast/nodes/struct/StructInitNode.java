@@ -2,18 +2,15 @@ package me.kuwg.re.ast.nodes.struct;
 
 import me.kuwg.re.ast.types.value.ValueNode;
 import me.kuwg.re.compiler.CompilationContext;
-import me.kuwg.re.compiler.function.RFunction;
 import me.kuwg.re.compiler.struct.RDefaultStruct;
 import me.kuwg.re.compiler.struct.RGenStruct;
 import me.kuwg.re.compiler.struct.StructCompiler;
-import me.kuwg.re.compiler.trait.Trait;
+import me.kuwg.re.compiler.trait.TraitChecker;
 import me.kuwg.re.compiler.variable.RParamValue;
 import me.kuwg.re.error.errors.struct.RGenStructInitError;
 import me.kuwg.re.error.errors.struct.RStructAccessError;
 import me.kuwg.re.error.errors.struct.RStructUndefinedError;
-import me.kuwg.re.error.errors.trait.RInheritanceError;
 import me.kuwg.re.type.TypeRef;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -52,7 +49,8 @@ public class StructInitNode extends ValueNode {
             return new RGenStructInitError("Add generic types for generic struct initialization", fileName, line).raise();
         }
 
-        checkInheritance(struct, cctx);
+        TraitChecker.check(cctx, name, struct, Map.of(),
+                (t, g) -> replaceGenericType(t, g, cctx), fileName, line);
 
         return StructCompiler.compile(fileName, line, cctx, struct, values, this);
     }
@@ -75,63 +73,5 @@ public class StructInitNode extends ValueNode {
         List<RParamValue> valuesCloned = new ArrayList<>();
         IntStream.range(0, values.size()).forEach(i -> valuesCloned.add(i, values.get(i).clone()));
         return new StructInitNode(fileName, line, name, valuesCloned);
-    }
-
-    private void checkInheritance(RDefaultStruct struct, CompilationContext cctx) {
-        struct.inherited().forEach(i -> {
-            Trait trait = cctx.getTrait(i);
-            if (trait == null) {
-                new RInheritanceError("Could not find trait " + i + " while checking inheritance of struct " + struct.type().getName(), fileName, line).raise();
-                return;
-            }
-            checkInherited(trait, struct);
-        });
-    }
-
-    private void checkInherited(final Trait trait, final RDefaultStruct struct) {
-        trait.functions().forEach((traitFunctionName, traitFunc) -> {
-            boolean found = struct.functions().stream().anyMatch(f -> {
-                String functionName = extractFunctionName(f);
-
-                if (!functionName.equals(traitFunctionName)) {
-                    return false;
-                }
-
-                if (f.parameters.size() - 1 != traitFunc.params().size()) {
-                    return false;
-                }
-
-                for (int i = 0; i < f.parameters.size() - 1; i++) {
-                    if (!f.parameters.get(i).type().isCompatibleWith(traitFunc.params().get(i).type())) {
-                        return false;
-                    }
-                }
-
-                return f.returnType.isCompatibleWith(traitFunc.getReturnType());
-            });
-
-            if (!found) {
-                new RInheritanceError("Struct '" + this.name + "' does not implement trait function '" + traitFunctionName + "' from trait '" + trait.name() + "'", fileName, line).raise();
-            }
-        });
-    }
-
-    private static @NotNull String extractFunctionName(final RFunction f) {
-        String functionName;
-        {
-            String s = f.name;
-            if (s.length() >= 2 &&
-                    ((s.startsWith("\"") && s.endsWith("\"")) ||
-                            (s.startsWith("'") && s.endsWith("'")))) {
-            s = s.substring(1, s.length() - 1);
-            }
-
-            int dotIndex = s.lastIndexOf('.');
-            if (dotIndex >= 0 && dotIndex < s.length() - 1) {
-                s = s.substring(dotIndex + 1);
-            }
-            functionName = s;
-        }
-        return functionName;
     }
 }

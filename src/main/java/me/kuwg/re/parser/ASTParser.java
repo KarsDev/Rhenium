@@ -59,6 +59,7 @@ import me.kuwg.re.compiler.function.RFunction;
 import me.kuwg.re.compiler.generic.TypeParameter;
 import me.kuwg.re.compiler.struct.RConstructor;
 import me.kuwg.re.compiler.trait.TraitFunction;
+import me.kuwg.re.compiler.trait.TraitRef;
 import me.kuwg.re.compiler.variable.RParamValue;
 import me.kuwg.re.compiler.variable.RStructField;
 import me.kuwg.re.constants.Constants;
@@ -83,6 +84,8 @@ import me.kuwg.re.type.ptr.PointerType;
 import me.kuwg.re.type.struct.AppliedGenStructType;
 import me.kuwg.re.type.struct.GenStructType;
 import me.kuwg.re.type.struct.StructType;
+import me.kuwg.re.type.trait.AppliedTraitType;
+import me.kuwg.re.type.trait.GenTraitType;
 import me.kuwg.re.type.trait.TraitType;
 import me.kuwg.re.type.undefined.UndefinedType;
 
@@ -476,7 +479,7 @@ public final class ASTParser {
             case "type" -> parseTypeKeyword();
             case "enum" -> parseEnumKeyword();
             case "extern" -> parseExternKeyword();
-            case "trait" -> parseTraitKeyword();
+            case "trait" -> parseTraitKeyword(false);
             case "copy" -> parseCopyKeyword();
             case "delete" -> parseDeleteKeyword();
             case "zero" -> parseZeroKeyword();
@@ -782,11 +785,21 @@ public final class ASTParser {
         return new ReturnNode(fileName, line, value);
     }
 
-    private @SubFunc List<String> parseInherits() {
-        List<String> inherited = new ArrayList<>();
+    private @SubFunc List<TraitRef> parseInherits() {
+        List<TraitRef> inherited = new ArrayList<>();
         if (matchAndConsume(KEYWORD, "inherits")) {
             do {
-                inherited.add(identifier());
+                String name = identifier();
+                List<TypeRef> args = new ArrayList<>();
+                if (matchAndConsume(OPERATOR, "<")) {
+                    do {
+                        args.add(parseType(false));
+                    } while (matchAndConsume(DIVIDER, ","));
+
+                    if (!consumeGenericClose())
+                        return new RParserError("Expected '>' for generic trait", fileName, line()).raise();
+                }
+                inherited.add(new TraitRef(name, args));
             } while (matchAndConsume(DIVIDER, ","));
         }
         return inherited;
@@ -796,7 +809,7 @@ public final class ASTParser {
         int line = line();
         String name = identifier();
 
-        List<String> inherited = parseInherits();
+        List<TraitRef> inherited = parseInherits();
 
         if (!matchAndConsume(OPERATOR, ":")) {
             return new RParserError("Expected ':' for struct declaration", fileName, line()).raise();
@@ -973,7 +986,7 @@ public final class ASTParser {
 
         TypeRef type = parseType(false);
 
-        if (!matchAndConsume(OPERATOR, ">"))
+        if (!consumeGenericClose())
             return new RParserError("Expected '>' for cast expression", fileName, line()).raise();
 
         if (!matchAndConsume(DIVIDER, "("))
@@ -1266,7 +1279,7 @@ public final class ASTParser {
                         }
                     }
 
-                    if (validGeneric && matchAndConsume(OPERATOR, ">") && match(DIVIDER, "(")) {
+                    if (validGeneric && consumeGenericClose() && match(DIVIDER, "(")) {
                         var params = parseParamsCall();
                         var inner = new GenericFunctionCallNode(fileName, line, fieldName, genTypes, params);
 
@@ -1305,7 +1318,7 @@ public final class ASTParser {
                     }
                 }
 
-                if (!matchAndConsume(OPERATOR, ">")) {
+                if (!consumeGenericClose()) {
                     return new RParserError("Expected '>' for generic function declaration", fileName, line).raise();
                 }
 
@@ -1456,9 +1469,11 @@ public final class ASTParser {
             return parseGenericFunc(line);
         } else if (matchAndConsume(KEYWORD, "struct")) {
             return parseGenericStruct(line);
+        } else if (matchAndConsume(KEYWORD, "trait")) {
+            return parseTraitKeyword(true);
         }
 
-        return new RParserError("Expected 'func' or 'struct' for generic function declaration", fileName, line).raise();
+        return new RParserError("Expected 'func', 'struct' or 'trait' after 'generic'", fileName, line).raise();
     }
 
     private @SubFunc ASTNode parseGenericFunc(int line) {
@@ -1489,7 +1504,10 @@ public final class ASTParser {
 
         var typeParameters = parseTypeParameters();
 
-        List<String> inherited = parseInherits();
+        List<String> old = currentGenericTypes;
+        currentGenericTypes = new ArrayList<>(typeParameters.stream().map(TypeParameter::name).toList());
+        List<TraitRef> inherited = parseInherits();
+        currentGenericTypes = old;
 
         if (!matchAndConsume(OPERATOR, ":")) {
             return new RParserError("Expected ':' for struct declaration", fileName, line).raise();
@@ -1568,7 +1586,7 @@ public final class ASTParser {
             do {
                 genericTypes.add(parseType(false));
             } while (matchAndConsume(DIVIDER, ","));
-            if (!matchAndConsume(OPERATOR, ">")) {
+            if (!consumeGenericClose()) {
                 return new RParserError("Expected '>' for generic struct initialization", fileName, line).raise();
             }
         }
@@ -1915,17 +1933,28 @@ public final class ASTParser {
         return new NativeCPPNode(fileName, line, isNative, name, functions);
     }
 
-    private @SubFunc ASTNode parseTraitKeyword() {
+    private @SubFunc ASTNode parseTraitKeyword(boolean generic) {
         int line = line();
         String name = identifier();
 
-        List<String> inheritedTraits = new ArrayList<>();
-
-        if (matchAndConsume(KEYWORD, "inherits")) {
+        List<String> typeParameters = new ArrayList<>();
+        if (generic) {
+            if (!matchAndConsume(OPERATOR, "<")) {
+                return new RParserError("Expected '<' for generic trait declaration", fileName, line).raise();
+            }
             do {
-                inheritedTraits.add(identifier());
+                typeParameters.add(identifier());
             } while (matchAndConsume(DIVIDER, ","));
+
+            if (!matchAndConsume(OPERATOR, ">")) {
+                return new RParserError("Expected '>' for generic trait declaration", fileName, line).raise();
+            }
         }
+
+        List<String> old = currentGenericTypes;
+        currentGenericTypes = new ArrayList<>(typeParameters);
+
+        List<TraitRef> inheritedTraits = parseInherits();
 
         if (!matchAndConsume(OPERATOR, ":")) {
             return new RParserError("Expected ':' for trait declaration", fileName, line).raise();
@@ -1958,7 +1987,7 @@ public final class ASTParser {
 
             List<FunctionParameter> params = parseParamsDeclare(false);
 
-            TypeRef returnType = matchAndConsume(OPERATOR, "->") ? parseType(false) : BuiltinTypes.NONE.getType();
+            TypeRef returnType = matchAndConsume(OPERATOR, "->") ? parseTraitReturnType() : BuiltinTypes.NONE.getType();
 
             if (functions.containsKey(fname)) {
                 return new RParserError("Duplicate trait function: " + fname, fileName, line).raise();
@@ -1973,9 +2002,11 @@ public final class ASTParser {
             return new RParserError("Expected dedent to close enum declaration", fileName, line).raise();
         }
 
-        if (!typeMap.containsKey(name)) typeMap.put(name, new TraitType(name, functions));
+        currentGenericTypes = old;
 
-        return new TraitDeclarationNode(fileName, line, name, inheritedTraits, functions);
+        addType(name, generic ? new GenTraitType(name, typeParameters.size()) : new TraitType(name, functions));
+
+        return new TraitDeclarationNode(fileName, line, name, typeParameters, inheritedTraits, functions);
     }
 
     private @SubFunc ASTNode parseCopyKeyword() {
@@ -2032,6 +2063,32 @@ public final class ASTParser {
     general utils
      */
 
+    /** A trait signature is the one place where a generic trait can be written as a type. */
+    private @SubFunc TypeRef parseTraitReturnType() {
+        if (!match(IDENTIFIER) || !(typeMap.get(current().value()) instanceof GenTraitType trait)) {
+            return parseType(false);
+        }
+
+        consume();
+        if (!matchAndConsume(OPERATOR, "<")) {
+            return new RParserError("Expected type arguments for trait " + trait.name(), fileName, line()).raise();
+        }
+
+        List<TypeRef> args = new ArrayList<>();
+        do {
+            args.add(parseType(false));
+        } while (matchAndConsume(DIVIDER, ","));
+
+        if (!consumeGenericClose())
+            return new RParserError("Expected '>' for generic trait", fileName, line()).raise();
+
+        if (args.size() != trait.arity()) {
+            return new RParserError("Expected " + trait.arity() + " type arguments but got " + args.size(), fileName, line()).raise();
+        }
+
+        return new AppliedTraitType(trait.name(), args);
+    }
+
     private @SubFunc List<TypeParameter> parseTypeParameters() {
         int line = line();
         List<TypeParameter> typeParameters = new ArrayList<>();
@@ -2046,7 +2103,7 @@ public final class ASTParser {
             } while (matchAndConsume(DIVIDER, ","));
         }
 
-        if (!matchAndConsume(OPERATOR, ">")) {
+        if (!consumeGenericClose()) {
             return new RParserError("Expected '>' for generic struct declaration", fileName, line).raise();
         }
 
@@ -2106,7 +2163,7 @@ public final class ASTParser {
                 } while (matchAndConsume(DIVIDER, ","));
             }
 
-            if (fixGenericBitshift())
+            if (!consumeGenericClose())
                 return new RParserError("Expected '>' for generic type", fileName, line()).raise();
 
             if (gen.getGenericTypes().size() != genericTypes.size()) {
@@ -2124,20 +2181,26 @@ public final class ASTParser {
         return Optional.of(type);
     }
 
-    private boolean fixGenericBitshift() {
-        if (match(OPERATOR, ">>") || match(OPERATOR, ">>>")) {
-            Token t = current();
-            String rest = t.value().substring(1);
-            Token[] out = new Token[tokens.length + 1];
-            System.arraycopy(tokens, 0, out, 0, tokenIndex);
-            out[tokenIndex]     = new Token(OPERATOR, ">", t.line());
-            out[tokenIndex + 1] = new Token(OPERATOR, rest, t.line());
-            System.arraycopy(tokens, tokenIndex + 1, out, tokenIndex + 2, tokens.length - tokenIndex - 1);
-            tokens = out;
-            tokenIndex++;
-            return false;
+    private boolean consumeGenericClose() {
+        if (match(OPERATOR, ">")) {
+            consume();
+            return true;
         }
-        return !matchAndConsume(OPERATOR, ">");
+
+        if (match(OPERATOR, ">>") || match(OPERATOR, ">>>")) {
+            Token token = current();
+            String remaining = token.value().substring(1);
+            Token[] updated = new Token[tokens.length + 1];
+            System.arraycopy(tokens, 0, updated, 0, tokenIndex);
+            updated[tokenIndex] = new Token(OPERATOR, ">", token.line());
+            updated[tokenIndex + 1] = new Token(OPERATOR, remaining, token.line());
+            System.arraycopy(tokens, tokenIndex + 1, updated, tokenIndex + 2, tokens.length - tokenIndex - 1);
+            tokens = updated;
+            consume();
+            return true;
+        }
+
+        return false;
     }
 
     private @SubFunc TypeRef parseType0(final boolean generics) {
@@ -2189,6 +2252,10 @@ public final class ASTParser {
     private @SubFunc TypeRef parseType(final boolean generics) {
         TypeRef t = parseType0(generics);
 
+        if (t instanceof GenTraitType trait) {
+            return new RParserError("Generic trait " + trait.name() + " can only be used after 'inherits' or as a trait return type", fileName, line()).raise();
+        }
+
         if (t instanceof GenStructType gen) {
             if (!matchAndConsume(OPERATOR, "<")) return t;
 
@@ -2200,7 +2267,7 @@ public final class ASTParser {
                 } while (matchAndConsume(DIVIDER, ","));
             }
 
-            if (fixGenericBitshift())
+            if (!consumeGenericClose())
                 return new RParserError("Expected '>' for generic type", fileName, line()).raise();
 
             if (gen.getGenericTypes().size() != genericTypes.size()) {
@@ -2737,10 +2804,20 @@ public final class ASTParser {
 
         String name = consume().value();
 
+        if (matchAndConsume(OPERATOR, "<")) {
+            int arity = 0;
+            while (match(IDENTIFIER) || match(DIVIDER, ",")) {
+                if (consume().value().equals(",")) continue;
+                arity++;
+            }
+            addType(name, new GenTraitType(name, arity));
+            return;
+        }
+
         if (matchAndConsume(KEYWORD, "inherits")) {
-            do {
-                identifier(); // ignore inherited traits
-            } while (matchAndConsume(DIVIDER, ","));
+            while (!match(OPERATOR, ":") && !match(NEWLINE) && !match(EOF)) {
+                consume();
+            }
         }
 
         if (!matchAndConsume(OPERATOR, ":")) {
@@ -2764,7 +2841,7 @@ public final class ASTParser {
             }
 
             if (!matchAndConsume(KEYWORD, "func")) {
-                 new RParserError("Expected 'func' in trait declaration", fileName, line()).raise();
+                new RParserError("Expected 'func' in trait declaration", fileName, line()).raise();
             }
 
             if (!match(IDENTIFIER)) {

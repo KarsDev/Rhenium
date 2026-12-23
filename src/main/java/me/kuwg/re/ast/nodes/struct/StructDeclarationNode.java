@@ -4,6 +4,7 @@ import me.kuwg.re.ast.ASTNode;
 import me.kuwg.re.ast.types.global.GlobalNode;
 import me.kuwg.re.ast.types.load.TopLevelNode;
 import me.kuwg.re.compiler.CompilationContext;
+import me.kuwg.re.compiler.trait.TraitRef;
 import me.kuwg.re.compiler.struct.RGenStruct;
 import me.kuwg.re.compiler.variable.RStructField;
 import me.kuwg.re.error.errors.struct.RStructAlreadyExistsError;
@@ -19,11 +20,11 @@ import java.util.Map;
 public class StructDeclarationNode extends ASTNode implements GlobalNode, TopLevelNode {
     private final boolean builtin;
     private final String name;
-    private final List<String> inherited;
+    private final List<TraitRef> inherited;
     private final StructType type;
     private final List<RStructField> fields;
 
-    public StructDeclarationNode(final String fileName, final int line, final boolean builtin, final String name, final List<String> inherited, final StructType type, final List<RStructField> fields) {
+    public StructDeclarationNode(final String fileName, final int line, final boolean builtin, final String name, final List<TraitRef> inherited, final StructType type, final List<RStructField> fields) {
         super(fileName, line);
         this.builtin = builtin;
         this.name = name;
@@ -106,6 +107,7 @@ public class StructDeclarationNode extends ASTNode implements GlobalNode, TopLev
             return;
         }
 
-        cctx.addStruct(builtin, name, inherited, type, fields);
+        cctx.addStruct(builtin, name, TraitRef.names(inherited), type, fields);
+        cctx.setStructTraits(name, inherited);
     }
 }

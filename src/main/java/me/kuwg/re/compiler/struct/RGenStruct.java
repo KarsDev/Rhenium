@@ -71,7 +71,7 @@ public final class RGenStruct extends RDefaultStruct {
         RStruct specialized = new RStruct(fileName, false, inherited, newType, newFields);
 
         cache.put(List.copyOf(types), specialized);
-        cctx.addStruct(false, mangledName, inherited, newType, newFields);
+        cctx.addStruct(mangledName, specialized);
 
         declareStructIfNeeded(cctx, specialized);
         String ns = cctx.popNamespace();

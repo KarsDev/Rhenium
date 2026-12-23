@@ -15,6 +15,7 @@ import me.kuwg.re.compiler.struct.RGenStruct;
 import me.kuwg.re.compiler.struct.RPendingDestructor;
 import me.kuwg.re.compiler.struct.RStruct;
 import me.kuwg.re.compiler.trait.Trait;
+import me.kuwg.re.compiler.trait.TraitRef;
 import me.kuwg.re.compiler.variable.RStructField;
 import me.kuwg.re.compiler.variable.RVariable;
 import me.kuwg.re.copy.CopyFunctionGenerator;
@@ -62,6 +63,7 @@ public final class CompilationContext {
     private final Deque<String> namespaceStack = new ArrayDeque<>();
     private final Map<String, REnum> enums = new HashMap<>();
     private final Map<String, Trait> traits = new HashMap<>();
+    private final Map<String, List<TraitRef>> structTraits = new HashMap<>();
     private final Deque<List<RPendingDestructor>> destructorScopes = new ArrayDeque<>();
     private final CopyFunctionGenerator copy = new CopyFunctionGenerator(this);
     private final Deque<LabelContext> labelStack = new ArrayDeque<>();
@@ -303,6 +305,10 @@ public final class CompilationContext {
         } else {
             structs.put(name, new RStruct(fileName, builtin, inherited, type, fields));
         }
+    }
+
+    public void addStruct(String name, RDefaultStruct struct) {
+        structs.put(name, struct);
     }
 
     public RDefaultStruct getStruct(String name) {
@@ -570,6 +576,14 @@ public final class CompilationContext {
 
     public boolean isEnumDeclared(String name) {
         return enums.containsKey(name);
+    }
+
+    public void setStructTraits(String struct, List<TraitRef> refs) {
+        structTraits.put(struct, refs);
+    }
+
+    public List<TraitRef> getStructTraits(String struct) {
+        return structTraits.getOrDefault(struct, List.of());
     }
 
     public void addTrait(String name, Trait trait) {

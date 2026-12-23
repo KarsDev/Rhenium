@@ -6,6 +6,7 @@ import me.kuwg.re.compiler.struct.RDefaultStruct;
 import me.kuwg.re.compiler.struct.RGenStruct;
 import me.kuwg.re.compiler.struct.RStruct;
 import me.kuwg.re.compiler.struct.StructCompiler;
+import me.kuwg.re.compiler.trait.TraitChecker;
 import me.kuwg.re.compiler.variable.RParamValue;
 import me.kuwg.re.error.errors.struct.RGenStructInitError;
 import me.kuwg.re.error.errors.struct.RStructUndefinedError;
@@ -63,9 +64,10 @@ public class GenStructInitNode extends ValueNode {
             bindings.put(declared.get(i).name(), genericTypes.get(i));
         }
 
-        replaceGenerics(bindings, cctx);
-
         RStruct specialized = genStruct.instantiate(genericTypes, cctx, line);
+
+        TraitChecker.check(cctx, name, specialized, bindings,
+                (t, g) -> replaceGenericType(t, g, cctx), fileName, line);
 
         return StructCompiler.compile(fileName, line, cctx, specialized, values, this);
     }
@@ -89,6 +91,6 @@ public class GenStructInitNode extends ValueNode {
     public GenStructInitNode clone() {
         List<RParamValue> valuesCloned = new ArrayList<>();
         IntStream.range(0, values.size()).forEach(i -> valuesCloned.add(i, values.get(i).clone()));
-        return new GenStructInitNode(fileName, line, name, genericTypes, valuesCloned);
+        return new GenStructInitNode(fileName, line, name, new ArrayList<>(genericTypes), valuesCloned);
     }
 }

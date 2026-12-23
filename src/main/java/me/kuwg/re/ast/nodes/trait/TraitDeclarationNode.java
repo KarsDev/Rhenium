@@ -1,11 +1,14 @@
 package me.kuwg.re.ast.nodes.trait;
 
 import me.kuwg.re.ast.ASTNode;
+import me.kuwg.re.ast.nodes.function.declaration.FunctionParameter;
 import me.kuwg.re.ast.types.global.GlobalNode;
 import me.kuwg.re.ast.types.load.TopLevelNode;
 import me.kuwg.re.compiler.CompilationContext;
 import me.kuwg.re.compiler.trait.Trait;
+import me.kuwg.re.compiler.trait.TraitChecker;
 import me.kuwg.re.compiler.trait.TraitFunction;
+import me.kuwg.re.compiler.trait.TraitRef;
 import me.kuwg.re.error.errors.trait.RInheritanceError;
 import me.kuwg.re.error.errors.trait.RTraitAlreadyDeclaredError;
 import me.kuwg.re.type.TypeRef;
@@ -18,12 +21,14 @@ public class TraitDeclarationNode extends ASTNode implements GlobalNode, TopLeve
     private boolean loaded;
 
     private final String name;
-    private final List<String> inheritedTraits;
+    private final List<String> typeParameters;
+    private final List<TraitRef> inheritedTraits;
     private final Map<String, TraitFunction> functions;
 
-    public TraitDeclarationNode(final String fileName, final int line, final String name, final List<String> inheritedTraits, final Map<String, TraitFunction> functions) {
+    public TraitDeclarationNode(final String fileName, final int line, final String name, final List<String> typeParameters, final List<TraitRef> inheritedTraits, final Map<String, TraitFunction> functions) {
         super(fileName, line);
         this.name = name;
+        this.typeParameters = typeParameters;
         this.inheritedTraits = inheritedTraits;
         this.functions = functions;
     }
@@ -35,9 +40,12 @@ public class TraitDeclarationNode extends ASTNode implements GlobalNode, TopLeve
 
     @Override
     public void replaceGenerics(final Map<String, TypeRef> generics, final CompilationContext cctx) {
+        final Map<String, TypeRef> outer = new HashMap<>(generics);
+        typeParameters.forEach(outer::remove);
+
         for (final TraitFunction function : functions.values()) {
-            function.params().forEach(p -> p.setType(replaceGenericType(p.type(), generics, cctx)));
-            function.setReturnType(replaceGenericType(function.getReturnType(), generics, cctx));
+            function.params().forEach(p -> p.setType(TraitChecker.substitute(p.type(), outer, (t, g) -> replaceGenericType(t, g, cctx))));
+            function.setReturnType(TraitChecker.substitute(function.getReturnType(), outer, (t, g) -> replaceGenericType(t, g, cctx)));
         }
     }
 
@@ -66,21 +74,37 @@ public class TraitDeclarationNode extends ASTNode implements GlobalNode, TopLeve
 
         Map<String, TraitFunction> allFunctions = new HashMap<>(functions);
 
-        inheritedTraits.forEach(inherited -> {
-            Trait trait = cctx.getTrait(inherited);
+        for (final TraitRef ref : inheritedTraits) {
+            Trait trait = cctx.getTrait(ref.name());
             if (trait == null) {
-                new RInheritanceError("Trait not found: " + inherited, fileName, line).raise();
+                new RInheritanceError("Trait not found: " + ref.name(), fileName, line).raise();
                 return;
             }
 
-            allFunctions.putAll(trait.functions());
-        });
+            if (trait.typeParameters().size() != ref.args().size()) {
+                new RInheritanceError("Trait '" + ref.name() + "' expects " + trait.typeParameters().size() + " type arguments but got " + ref.args().size(), fileName, line).raise();
+                return;
+            }
+
+            final Map<String, TypeRef> bindings = trait.bind(ref.args());
+            trait.functions().forEach((fname, f) -> allFunctions.put(fname, specialize(f, bindings, cctx)));
+        }
 
         cctx.addTrait(
                 name,
-                new Trait(name, allFunctions)
+                new Trait(name, typeParameters, allFunctions)
         );
 
         loaded = true;
+    }
+
+    private TraitFunction specialize(final TraitFunction function, final Map<String, TypeRef> bindings, final CompilationContext cctx) {
+        if (bindings.isEmpty()) return function;
+
+        List<FunctionParameter> params = function.params().stream()
+                .map(p -> new FunctionParameter(p.name(), p.mutable(), TraitChecker.substitute(p.type(), bindings, (t, g) -> replaceGenericType(t, g, cctx))))
+                .toList();
+
+        return new TraitFunction(function.getName(), params, TraitChecker.substitute(function.getReturnType(), bindings, (t, g) -> replaceGenericType(t, g, cctx)));
     }
 }
