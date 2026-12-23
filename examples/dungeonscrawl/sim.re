@@ -3,32 +3,29 @@ using game in self
 using bot in self
 
 func simulate(difficulty: int):
-    wins: mut = 0
     deaths: mut = 0
-    stuck: mut = 0
+    alive: mut = 0
     floors: mut = 0
-    frames: mut = 0
-    dragon: mut = 0
+    deepest: mut = 0
+    dragons: mut = 0
     for seed in range(1, 101):
         g = newGame(cast<long>(seed), difficulty)
-        for t in range(36000):
-            if isOver(g):
+        for t in range(72000):
+            if g.isOver():
                 break
             if g.choosing:
-                chooseUpgrade(g, botUpgrade(g))
+                g.chooseUpgrade(botUpgrade(g))
             input = botInput(g)
-            update(g, input)
-            frames++
+            g.update(input)
         floors += g.depth
-        if g.depth == LAST_FLOOR:
-            dragon++
-        if g.won:
-            wins++
-        else if g.hero.hp <= 0:
+        dragons += g.dragonsSlain
+        if g.depth > deepest:
+            deepest = g.depth
+        if g.isOver():
             deaths++
         else:
-            stuck++
-    println("difficulty " + difficulty + ": wins " + wins + " deaths " + deaths + " stuck " + stuck + " reached5 " + dragon + " avgfloor*100 " + floors + " frames " + frames)
+            alive++
+    println("difficulty " + difficulty + ": deaths " + deaths + " still alive " + alive + " avgfloor*100 " + floors + " deepest " + deepest + " dragons slain " + dragons)
 
 func main() -> int:
     for difficulty in range(3):

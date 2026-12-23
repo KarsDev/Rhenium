@@ -227,12 +227,20 @@ func drawMonster(screen: anyptr, v: View, m: Monster, px: int, py: int):
 
 func drawAim(screen: anyptr, v: View, game: Game, m: Monster):
     color(screen, 190, 60, 50)
-    for i in range(1, 10):
-        x = m.x + m.aimX * i
-        y = m.y + m.aimY * i
-        if game.isWall(x, y):
-            break
-        box(screen, v, v.sx(x), v.sy(y), 11, 11, 3, 3)
+    wide: mut = 0
+    if m.kind == Kind.DRAGON and game.dragonRank() >= 2:
+        wide = 1
+    for lane in range(-wide, wide + 1):
+        startX = m.x + lane * Math::abs(m.aimY)
+        startY = m.y + lane * Math::abs(m.aimX)
+        if game.isWall(startX, startY):
+            continue
+        for i in range(1, 10):
+            x = startX + m.aimX * i
+            y = startY + m.aimY * i
+            if game.isWall(x, y):
+                break
+            box(screen, v, v.sx(x), v.sy(y), 11, 11, 3, 3)
 
 func drawShot(screen: anyptr, v: View, s: Shot):
     px = v.sx(s.x) + v.sz(12)
@@ -291,7 +299,7 @@ func drawHud(screen: anyptr, v: View, game: Game, botOn: bool):
 
     color(screen, 235, 235, 235)
     drawScreenText(screen, "HP " + shownHp + "/" + h.maxHp, x + 230, y + 14)
-    drawScreenText(screen, "Floor " + game.depth + "/" + LAST_FLOOR + "    Level " + h.rank + "    Attack " + h.attack + "    Defense " + h.defense + "    Potions " + h.potions + "    Gold " + h.gold, x + 330, y + 14)
+    drawScreenText(screen, "Floor " + game.depth + "    Dragons slain " + game.dragonsSlain + "    Level " + h.rank + "    Attack " + h.attack + "    Defense " + h.defense + "    Potions " + h.potions + "    Gold " + h.gold, x + 330, y + 14)
 
     color(screen, 250, 220, 120)
     drawScreenText(screen, game.message, x + 16, y + 42)
@@ -339,7 +347,7 @@ func drawTitle(screen: anyptr, best: int):
     color(screen, 210, 50, 40)
     line(screen, v, "D U N G E O N", -96)
     color(screen, 235, 235, 235)
-    line(screen, v, "Five floors. One dragon. Keep moving.", -56)
+    line(screen, v, "Endless floors. A dragon every five. Keep moving.", -56)
     line(screen, v, "1: Easy      2: Normal      3: Hard", -6)
     color(screen, 250, 220, 120)
     line(screen, v, "Best score: " + best, 44)
@@ -384,10 +392,7 @@ func render(screen: anyptr, game: Game, botOn: bool, paused: bool, best: int, fr
 
     if game.isOver():
         panel(screen, v, 420, 130)
-        title: mut = "YOU DIED"
-        if game.won:
-            title = "THE DRAGON IS DEAD. YOU WIN!"
-        line(screen, v, title, -40)
+        line(screen, v, "YOU DIED ON FLOOR " + game.depth, -40)
         line(screen, v, "Score " + game.score() + "    Best " + best, -8)
         line(screen, v, "R: play again    T: title screen", 28)
     else if game.choosing:
@@ -395,7 +400,7 @@ func render(screen: anyptr, game: Game, botOn: bool, paused: bool, best: int, fr
         line(screen, v, "Choose an upgrade", -60)
         line(screen, v, "1: Vitality  (+15 max HP, heal 25)", -24)
         line(screen, v, "2: Strength  (+3 attack)", 4)
-        line(screen, v, "3: Agility   (faster dash and sword)", 32)
+        line(screen, v, "3: Agility   (faster, or +2 defense at max)", 32)
     else if paused:
         panel(screen, v, 300, 80)
         line(screen, v, "PAUSED", -18)

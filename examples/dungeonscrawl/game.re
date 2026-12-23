@@ -4,7 +4,10 @@ using random.random
 using level in self
 using creatures in self
 
-global LAST_FLOOR: int = 5
+global DRAGON_EVERY: int = 5
+global MAX_MONSTERS: int = 90
+global MIN_SWING: int = 8
+global MIN_DASH: int = 27
 
 struct Game:
     rng: Random
@@ -17,7 +20,7 @@ struct Game:
     frontier: List<int>
     depth: mut int
     message: mut str
-    won: mut bool
+    dragonsSlain: mut int
     frame: mut int
     distFor: mut int       
     difficulty: int        
@@ -44,8 +47,8 @@ impl Game:
         this.dist = dist
         this.frontier = init List<int>(WIDTH * HEIGHT)
         this.depth = 0
-        this.message = "Slay the dragon on floor 5."
-        this.won = false
+        this.message = "How deep can you go? A dragon waits on floor 5."
+        this.dragonsSlain = 0
         this.frame = 0
         this.distFor = -1
         this.difficulty = difficulty
@@ -58,7 +61,7 @@ impl Game:
         this.sounds.add(init SoundEvent(id, x, y))
 
     func isOver() -> bool:
-        return this.won or this.hero.hp <= 0
+        return this.hero.hp <= 0
 
     func toughness() -> int:
         values = [80, 120, 140]
@@ -76,12 +79,45 @@ impl Game:
                 return i
         return -1
 
+    func tier() -> int:
+        return (this.depth - 1) / DRAGON_EVERY
+
+    func dragonRank() -> int:
+        rank: mut = this.depth / DRAGON_EVERY
+        if rank < 1:
+            rank = 1
+        return rank
+
+    func isDragonFloor() -> bool:
+        return this.depth % DRAGON_EVERY == 0
+
+    func alive(kind: int) -> int:
+        count: mut = 0
+        for i in range(len(this.monsters)):
+            m = this.monsters.get(i)
+            if m.hp > 0 and (kind == -1 or m.kind == kind):
+                count++
+        return count
+
+    func monsterDamage(kind: int) -> int:
+        return monsterAttack(kind) * (100 + (this.depth - 1) * 7) / 100
+
+    func cooldownFor(kind: int) -> int:
+        wait: mut = monsterSpeed(kind) - this.tier() * 2
+        if wait < 6:
+            wait = 6
+        return wait
+
     func addMonster(kind: int, x: int, y: int):
+        if this.alive(-1) >= MAX_MONSTERS and kind != Kind.DRAGON:
+            return
         if this.isWall(x, y) or this.monsterAt(x, y) != -1:
             return
         if x == this.hero.x and y == this.hero.y:
             return
-        base = monsterHealth(kind) + (this.depth - 1) * monsterHealth(kind) / 6
+        base: mut = monsterHealth(kind) * (100 + (this.depth - 1) * 16 + this.tier() * 20) / 100
+        if kind == Kind.DRAGON:
+            base = monsterHealth(kind) + (this.dragonRank() - 1) * 200
         hp = base * this.toughness() / 100
         this.monsters.add(init Monster(kind, x, y, hp))
 
@@ -126,8 +162,14 @@ impl Game:
         lastX = this.level.roomX.get(rooms - 1)
         lastY = this.level.roomY.get(rooms - 1)
 
-        if this.depth == LAST_FLOOR:
-            this.addMonster(Kind.DRAGON, lastX, lastY)
+        if this.isDragonFloor():
+            dragons: mut = 1 + (this.dragonRank() - 1) / 2
+            if dragons > 3:
+                dragons = 3
+            for i in range(dragons):
+                r = rooms - 1 - i
+                if r > 0:
+                    this.addMonster(Kind.DRAGON, this.level.roomX.get(r), this.level.roomY.get(r))
         else:
             this.level.setTile(lastX, lastY, STAIRS)
 
@@ -135,18 +177,20 @@ impl Game:
             x = this.level.roomX.get(r)
             y = this.level.roomY.get(r)
 
-            
             strongest: mut = Kind.GOBLIN
             if this.depth >= 2:
                 strongest = Kind.ARCHER
             if this.depth >= 3:
                 strongest = Kind.ORC
 
-            this.addMonster(this.rng.nextInt(0, strongest), x + 1, y)
-            if this.depth >= 2 or r % 2 == 0:
-                this.addMonster(this.rng.nextInt(0, strongest), x, y + 1)
-            if this.depth >= 3:
-                this.addMonster(Kind.RAT, x - 1, y + 1)
+            weakest: mut = Kind.RAT
+            if this.tier() >= 1:
+                weakest = Kind.GOBLIN
+
+            pack: mut = 2 + this.depth / 2
+            if pack > 10:
+                pack = 10
+            this.spawnPack(pack, weakest, strongest, x, y)
 
             if this.rng.nextInt(0, 99) < 65:
                 roll = this.rng.nextInt(0, 9)
@@ -158,6 +202,22 @@ impl Game:
                 else if roll == 6:
                     loot = Loot.ARMOUR
                 this.items.add(init Item(loot, x - 1, y))
+
+    func spawnPack(count: int, weakest: int, strongest: int, cx: int, cy: int):
+        placed: mut = 0
+        for _ in range(count * 5):
+            if placed == count:
+                break
+            x = cx + this.rng.nextInt(0, 6) - 3
+            y = cy + this.rng.nextInt(0, 4) - 2
+            if this.isWall(x, y) or this.monsterAt(x, y) != -1:
+                continue
+            if this.level.tileAt(x, y) == STAIRS:
+                continue
+            if Math::abs(x - this.hero.x) + Math::abs(y - this.hero.y) < 6:
+                continue
+            this.addMonster(this.rng.nextInt(weakest, strongest), x, y)
+            placed++
 
     func hurtHero(amount: int, source: str):
         if this.hero.safe > 0:
@@ -202,10 +262,19 @@ impl Game:
         if m.hp <= 0:
             this.kills += 1
             this.emit(Sfx.KILL, x, y)
-            if m.kind == Kind.DRAGON:
-                this.won = true
-                this.emit(Sfx.WIN, this.hero.x, this.hero.y)
             this.gainXp(monsterXp(m.kind))
+            if m.kind == Kind.DRAGON:
+                this.slayDragon(x, y)
+
+    func slayDragon(x: int, y: int):
+        this.dragonsSlain += 1
+        this.hero.potions += 2
+        this.emit(Sfx.WIN, this.hero.x, this.hero.y)
+        if this.alive(Kind.DRAGON) == 0:
+            this.level.setTile(x, y, STAIRS)
+            this.message = "The dragon is dead! The way down opens."
+        else:
+            this.message = "A dragon falls, but another still lives."
 
     func swing():
         if this.hero.attackWait > 0:
@@ -356,9 +425,16 @@ impl Game:
         ranged = m.kind == Kind.ARCHER or m.kind == Kind.DRAGON
         if ranged and (m.aimX != 0 or m.aimY != 0):
             this.shots.add(init Shot(m.x, m.y, m.aimX, m.aimY, m.kind == Kind.DRAGON))
+            if m.kind == Kind.DRAGON and this.dragonRank() >= 2:
+                sideX = Math::abs(m.aimY)
+                sideY = Math::abs(m.aimX)
+                if not this.isWall(m.x + sideX, m.y + sideY):
+                    this.shots.add(init Shot(m.x + sideX, m.y + sideY, m.aimX, m.aimY, true))
+                if not this.isWall(m.x - sideX, m.y - sideY):
+                    this.shots.add(init Shot(m.x - sideX, m.y - sideY, m.aimX, m.aimY, true))
             this.emit(Sfx.FIRE if m.kind == Kind.DRAGON else Sfx.ARROW, m.x, m.y)
         else if Math::abs(this.hero.x - m.x) + Math::abs(this.hero.y - m.y) == 1:
-            this.hurtHero(monsterAttack(m.kind), "A monster hits you")
+            this.hurtHero(this.monsterDamage(m.kind), "A monster hits you")
 
     func monsterUpdate(m: Monster):
         if m.flash > 0:
@@ -376,7 +452,7 @@ impl Game:
             if m.windup == 0:
                 this.release(m)
 
-                m.cooldown = monsterSpeed(m.kind) if m.kind != Kind.DRAGON or m.hp > m.maxHp / 2 else 12
+                m.cooldown = this.cooldownFor(m.kind) if m.kind != Kind.DRAGON or m.hp > m.maxHp / 2 else 12
             return
 
         if m.cooldown > 0:
@@ -396,7 +472,25 @@ impl Game:
             m.windup = monsterWindup(m.kind)
         else:
             this.chase(m)
-            m.cooldown = monsterSpeed(m.kind)
+            m.cooldown = this.cooldownFor(m.kind)
+
+    func summon(m: Monster):
+        rank = this.dragonRank()
+        every: mut = 360 - (rank - 1) * 60
+        if every < 150:
+            every = 150
+        if this.frame % every != 0:
+            return
+
+        kind: mut = rank - 1
+        if kind > Kind.ORC:
+            kind = Kind.ORC
+
+        this.addMonster(kind, m.x + 1, m.y)
+        this.addMonster(kind, m.x - 1, m.y)
+        if rank >= 2:
+            this.addMonster(kind, m.x, m.y + 1)
+            this.addMonster(kind, m.x, m.y - 1)
 
     func shotsUpdate():
         for i in range(len(this.shots)):
@@ -416,9 +510,9 @@ impl Game:
             if s.alive and s.x == this.hero.x and s.y == this.hero.y:
                 s.alive = false
                 if s.fire:
-                    this.hurtHero(monsterAttack(Kind.DRAGON), "Dragon fire burns you")
+                    this.hurtHero(this.monsterDamage(Kind.DRAGON), "Dragon fire burns you")
                 else:
-                    this.hurtHero(monsterAttack(Kind.ARCHER), "An arrow hits you")
+                    this.hurtHero(this.monsterDamage(Kind.ARCHER), "An arrow hits you")
 
             this.shots.set(i, s)
 
@@ -435,18 +529,24 @@ impl Game:
         else if choice == 2:
             this.hero.attack += 3
             this.message = "You feel stronger."
-        else:
+        else if this.hero.swingTime > MIN_SWING or this.hero.dashTime > MIN_DASH:
             this.hero.dashTime -= 12
+            if this.hero.dashTime < MIN_DASH:
+                this.hero.dashTime = MIN_DASH
             this.hero.swingTime -= 2
+            if this.hero.swingTime < MIN_SWING:
+                this.hero.swingTime = MIN_SWING
             this.message = "You feel quicker."
+        else:
+            this.hero.defense += 2
+            this.message = "You can't get any quicker. Defense +2."
 
         this.choosing = false
         this.emit(Sfx.UPGRADE, this.hero.x, this.hero.y)
 
     func score() -> int:
         points: mut = this.hero.gold + this.kills * 10 + this.depth * 50
-        if this.won:
-            points += 1000
+        points += this.dragonsSlain * 1000
         return points * this.toughness() / 100
 
     func update(input: Input):
@@ -480,9 +580,8 @@ impl Game:
             this.monsterUpdate(m)
             this.monsters.set(i, m)
 
-            if m.kind == Kind.DRAGON and m.awake and this.frame % 360 == 0:
-                this.addMonster(Kind.RAT, m.x + 1, m.y)
-                this.addMonster(Kind.RAT, m.x - 1, m.y)
+            if m.hp > 0 and m.kind == Kind.DRAGON and m.awake:
+                this.summon(m)
 
         this.shotsUpdate()
 
