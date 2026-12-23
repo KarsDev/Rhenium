@@ -148,7 +148,8 @@ public class RaiseNode extends ASTNode implements InterruptNode {
 
         String errorName = value.getType().getName();
 
-        String nameReg = new StringNode(fileName, line, errorName + ": ").compileAndGet(cctx);
+        String prefix = generateLog(line, cctx.writeExceptionLines);
+        String nameReg = new StringNode(fileName, line, prefix + errorName + ": ").compileAndGet(cctx);
 
         String fullMessageReg = cctx.nextRegister();
 
