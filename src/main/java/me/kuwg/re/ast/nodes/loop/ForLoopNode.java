@@ -3,6 +3,7 @@ package me.kuwg.re.ast.nodes.loop;
 import me.kuwg.re.ast.ASTNode;
 import me.kuwg.re.ast.nodes.blocks.BlockNode;
 import me.kuwg.re.ast.nodes.blocks.IBlockContainer;
+import me.kuwg.re.ast.nodes.function.call.FunctionCallNode;
 import me.kuwg.re.ast.nodes.function.call.StructFunctionCallNode;
 import me.kuwg.re.ast.nodes.range.RangeNode;
 import me.kuwg.re.ast.nodes.variable.VariableReference;
@@ -112,10 +113,10 @@ public class ForLoopNode extends ASTNode implements IBlockContainer {
 
         cctx.pushScope();
 
-        // A variable is used in place, anything else is first stored in a temporary
-        VariableReference iterator = source instanceof VariableReference ref
+        final boolean isCall = source instanceof FunctionCallNode || source instanceof StructFunctionCallNode;
+        VariableReference iterator = source instanceof VariableReference ref && !isCall
                 ? ref
-                : temporary(cctx, type, cctx.ensureValue(source, sourceReg));
+                : temporary(cctx, type, sourceReg);
 
         if (!inherits(cctx, type, "Iterator")) {
             final StructFunctionCallNode create = method(iterator, "iterator");
@@ -127,14 +128,13 @@ public class ForLoopNode extends ASTNode implements IBlockContainer {
                 return;
             }
 
-            iterator = temporary(cctx, createdStruct, cctx.ensureValue(create, created));
+            iterator = temporary(cctx, createdStruct, created);
         }
 
         final String startLabel = cctx.nextLabel("for_start");
         final String bodyLabel = cctx.nextLabel("for_body");
         final String endLabel = cctx.nextLabel("for_end");
 
-        // "continue" jumps straight back to the hasNext() check
         cctx.getLoopStack().push(new LoopContext(startLabel, bodyLabel, endLabel));
 
         cctx.emit("br label %" + startLabel);
@@ -152,7 +152,7 @@ public class ForLoopNode extends ASTNode implements IBlockContainer {
 
         final String addr = cctx.nextAllocaName(variable);
         cctx.emitAlloca(addr + " = alloca " + llvmType);
-        cctx.emit("store " + llvmType + " " + cctx.ensureValue(next, nextReg) + ", " + toPtr(llvmType) + " " + addr);
+        cctx.emit("store " + llvmType + " " + nextReg + ", " + toPtr(llvmType) + " " + addr);
 
         String value = addr;
         if (!(elemType instanceof StructType)) {
