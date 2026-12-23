@@ -686,30 +686,76 @@ enum Cars:
 
 /*
 <=------------------------=>|<=>|<=-----------------------=>
-  STRUCT INHERITANCE
-<=------------------------=>|<=>|<=-----------------------=>
+  STRUCT INHERITANCE AND TRAITS
+<=------------------------=>|<=>|<=----------------------=>
 */
 
-// defines trait Vehicle that requires a function called vroom
+// Defines trait Vehicle that requires a function called wroom
 trait Vehicle:
   func wroom()
 
-// Inherits all Vehicles function requirements
+// Inherits all Vehicle function requirements
 struct Car inherits Vehicle:
   name: str
 
 impl Car:
-  // override Vehicle#wroom()
+  // Implements Vehicle#wroom()
   func wroom():
     println("The car is running")
 
-// define function wroomVehicle that accepts as parameter a T which must inherit Vehicle trait
+// Define function wroomVehicle that accepts a T which must inherit Vehicle
 generic func wroomVehicle<T inherits Vehicle>(vehicle: T):
   vehicle.wroom()
 
 // If a struct must inherit multiple traits, they can be inherited by splitting them with ',':
 struct Word inherits LetterContainer, Printable, Writeable:
   letters: arr -> char
+
+
+/*
+Generic traits
+
+Traits can also accept generic type parameters.
+This allows trait requirements to use types specified
+when the trait is implemented.
+*/
+
+// Generic trait with one type parameter
+generic trait Iterator<T>:
+  func hasNext() -> bool
+  func next() -> T
+
+// Generic trait with multiple type parameters
+generic trait Map<K, V>:
+  func get(key: K) -> V
+  func insert(key: K, value: V)
+
+// Generic traits can be used as function constraints
+generic func getNext<T inherits Iterator<int>>(iterator: T) -> int:
+  return iterator.next()
+
+// Generic traits can also be inherited by other traits
+generic trait Iterable<T>:
+  func iterator() -> Iterator<T>
+
+// A generic trait can inherit another generic trait
+generic trait Collection<T> inherits Iterable<T>:
+  func add(value: T)
+  func remove(value: T) -> bool
+  func length() -> int
+
+// Generic traits can be used alongside regular traits as constraints
+generic func process<T inherits Collection<int>, Writeable>(value: T):
+  value.add(10)
+  println(value.length())
+
+// Generic structs can inherit generic traits
+generic struct ArrayList<T> inherits Iterable<T>:
+  items: arr -> T
+
+// Generic traits can also be combined with multiple inheritance
+generic struct WordList<T> inherits Iterable<T>, Writeable:
+  items: arr -> T
 
 
 /*
