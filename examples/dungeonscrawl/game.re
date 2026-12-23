@@ -177,20 +177,10 @@ impl Game:
             x = this.level.roomX.get(r)
             y = this.level.roomY.get(r)
 
-            strongest: mut = Kind.GOBLIN
-            if this.depth >= 2:
-                strongest = Kind.ARCHER
-            if this.depth >= 3:
-                strongest = Kind.ORC
-
-            weakest: mut = Kind.RAT
-            if this.tier() >= 1:
-                weakest = Kind.GOBLIN
-
             pack: mut = 2 + this.depth / 2
             if pack > 10:
                 pack = 10
-            this.spawnPack(pack, weakest, strongest, x, y)
+            this.spawnPack(pack, x, y)
 
             if this.rng.nextInt(0, 99) < 65:
                 roll = this.rng.nextInt(0, 9)
@@ -203,7 +193,25 @@ impl Game:
                     loot = Loot.ARMOUR
                 this.items.add(init Item(loot, x - 1, y))
 
-    func spawnPack(count: int, weakest: int, strongest: int, cx: int, cy: int):
+    func newcomer() -> int:
+        for kind in range(KIND_COUNT):
+            if kind != Kind.GOBLIN and monsterFloor(kind) == this.depth:
+                return kind
+        return -1
+
+    func pickMonster() -> int:
+        while true:
+            kind = this.rng.nextInt(0, KIND_COUNT - 1)
+            if monsterFloor(kind) > this.depth:
+                continue
+            if kind == Kind.RAT and this.tier() >= 1:
+                continue
+            if kind == Kind.GOBLIN and this.tier() >= 2:
+                continue
+            return kind
+        return Kind.GOBLIN
+
+    func spawnPack(count: int, cx: int, cy: int):
         placed: mut = 0
         for _ in range(count * 5):
             if placed == count:
@@ -216,7 +224,10 @@ impl Game:
                 continue
             if Math::abs(x - this.hero.x) + Math::abs(y - this.hero.y) < 6:
                 continue
-            this.addMonster(this.rng.nextInt(weakest, strongest), x, y)
+            kind: mut = this.pickMonster()
+            if placed == 0 and this.newcomer() != -1:
+                kind = this.newcomer()
+            this.addMonster(kind, x, y)
             placed++
 
     func hurtHero(amount: int, source: str):
@@ -253,18 +264,46 @@ impl Game:
         m = this.monsters.get(index)
         damage = this.hero.attack + this.rng.nextInt(0, 3)
         m.hp -= damage
+        risen: mut = false
+        if m.hp <= 0 and m.kind == Kind.SKELETON and not m.revived:
+            m.revived = true
+            m.hp = m.maxHp / 2
+            m.windup = 0
+            m.cooldown = 45
+            risen = true
+        kind = m.kind
+        dead = m.hp <= 0
         this.emit(Sfx.HIT, x, y)
         this.popups.add(init Popup(x, y, damage, false))
         m.awake = true
         m.flash = 8
         this.monsters.set(index, m)
 
-        if m.hp <= 0:
+        if risen:
+            this.message = "The skeleton pulls itself back together!"
+
+        if dead:
             this.kills += 1
             this.emit(Sfx.KILL, x, y)
-            this.gainXp(monsterXp(m.kind))
-            if m.kind == Kind.DRAGON:
+            this.gainXp(monsterXp(kind))
+            if kind == Kind.DRAGON:
                 this.slayDragon(x, y)
+            if kind == Kind.SLIME:
+                this.split(x, y)
+
+    func split(x: int, y: int):
+        offX = [0, 1, -1, 0, 0]
+        offY = [0, 0, 0, 1, -1]
+        placed: mut = 0
+        for d in range(5):
+            if placed == 2:
+                break
+            sx = x + offX[d]
+            sy = y + offY[d]
+            if not this.canStep(sx, sy):
+                continue
+            this.addMonster(Kind.SLIMELING, sx, sy)
+            placed++
 
     func slayDragon(x: int, y: int):
         this.dragonsSlain += 1
@@ -380,6 +419,8 @@ impl Game:
             this.descend()
             this.emit(Sfx.STAIRS, this.hero.x, this.hero.y)
             this.message = "You go down to floor " + this.depth + "."
+            if this.newcomer() != -1:
+                this.message = "Floor " + this.depth + ". Something new stirs: the " + monsterName(this.newcomer()) + "."
             this.choosing = true
 
     func lineOfFire(x: int, y: int) -> bool:
@@ -422,19 +463,40 @@ impl Game:
         m.y = by
 
     func release(m: Monster):
-        ranged = m.kind == Kind.ARCHER or m.kind == Kind.DRAGON
-        if ranged and (m.aimX != 0 or m.aimY != 0):
-            this.shots.add(init Shot(m.x, m.y, m.aimX, m.aimY, m.kind == Kind.DRAGON))
+        if m.kind == Kind.BOMBER:
+            this.explode(m)
+        else if isRanged(m.kind) and (m.aimX != 0 or m.aimY != 0):
+            this.shots.add(init Shot(m.x, m.y, m.aimX, m.aimY, m.kind))
             if m.kind == Kind.DRAGON and this.dragonRank() >= 2:
                 sideX = Math::abs(m.aimY)
                 sideY = Math::abs(m.aimX)
                 if not this.isWall(m.x + sideX, m.y + sideY):
-                    this.shots.add(init Shot(m.x + sideX, m.y + sideY, m.aimX, m.aimY, true))
+                    this.shots.add(init Shot(m.x + sideX, m.y + sideY, m.aimX, m.aimY, m.kind))
                 if not this.isWall(m.x - sideX, m.y - sideY):
-                    this.shots.add(init Shot(m.x - sideX, m.y - sideY, m.aimX, m.aimY, true))
-            this.emit(Sfx.FIRE if m.kind == Kind.DRAGON else Sfx.ARROW, m.x, m.y)
+                    this.shots.add(init Shot(m.x - sideX, m.y - sideY, m.aimX, m.aimY, m.kind))
+            this.emit(Sfx.ARROW if m.kind == Kind.ARCHER else Sfx.FIRE, m.x, m.y)
         else if Math::abs(this.hero.x - m.x) + Math::abs(this.hero.y - m.y) == 1:
-            this.hurtHero(this.monsterDamage(m.kind), "A monster hits you")
+            this.hurtHero(this.monsterDamage(m.kind), "The " + monsterName(m.kind) + " hits you")
+
+    func explode(m: Monster):
+        if Math::abs(this.hero.x - m.x) <= 1 and Math::abs(this.hero.y - m.y) <= 1:
+            this.hurtHero(this.monsterDamage(Kind.BOMBER), "The bomber explodes")
+        this.emit(Sfx.FIRE, m.x, m.y)
+        m.hp = 0
+
+    func healAllies(x: int, y: int):
+        for i in range(len(this.monsters)):
+            ally = this.monsters.get(i)
+            if ally.hp <= 0 or ally.hp >= ally.maxHp or ally.kind == Kind.DRAGON:
+                continue
+            far = Math::abs(ally.x - x) + Math::abs(ally.y - y)
+            if far == 0 or far > 4:
+                continue
+            ally.hp += ally.maxHp / 5
+            if ally.hp > ally.maxHp:
+                ally.hp = ally.maxHp
+            ally.flash = 6
+            this.monsters.set(i, ally)
 
     func monsterUpdate(m: Monster):
         if m.flash > 0:
@@ -446,6 +508,13 @@ impl Game:
                 if m.kind == Kind.DRAGON:
                     this.emit(Sfx.ROAR, m.x, m.y)
             return
+
+        if m.kind == Kind.TROLL and m.hp < m.maxHp and this.frame % 30 == 0:
+            m.hp += m.maxHp / 25 + 1
+            if m.hp > m.maxHp:
+                m.hp = m.maxHp
+        if m.kind == Kind.SHAMAN and this.frame % 90 == 0:
+            this.healAllies(m.x, m.y)
 
         if m.windup > 0:
             m.windup -= 1
@@ -460,7 +529,7 @@ impl Game:
             return
 
         far = Math::abs(this.hero.x - m.x) + Math::abs(this.hero.y - m.y)
-        ranged = m.kind == Kind.ARCHER or m.kind == Kind.DRAGON
+        ranged = isRanged(m.kind)
 
         if far == 1:
             m.aimX = 0
@@ -482,9 +551,11 @@ impl Game:
         if this.frame % every != 0:
             return
 
-        kind: mut = rank - 1
-        if kind > Kind.ORC:
-            kind = Kind.ORC
+        helpers = [Kind.RAT, Kind.BAT, Kind.SKELETON, Kind.WRAITH, Kind.DEMON]
+        step: mut = rank - 1
+        if step > 4:
+            step = 4
+        kind = helpers[step]
 
         this.addMonster(kind, m.x + 1, m.y)
         this.addMonster(kind, m.x - 1, m.y)
@@ -510,7 +581,7 @@ impl Game:
             if s.alive and s.x == this.hero.x and s.y == this.hero.y:
                 s.alive = false
                 if s.fire:
-                    this.hurtHero(this.monsterDamage(Kind.DRAGON), "Dragon fire burns you")
+                    this.hurtHero(this.monsterDamage(s.source), "The " + monsterName(s.source) + "'s fire burns you")
                 else:
                     this.hurtHero(this.monsterDamage(Kind.ARCHER), "An arrow hits you")
 

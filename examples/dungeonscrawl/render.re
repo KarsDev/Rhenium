@@ -175,6 +175,89 @@ func body(screen: anyptr, m: Monster, r: int, g: int, b: int):
     else:
         color(screen, r, g, b)
 
+func eyes(screen: anyptr, v: View, px: int, py: int, x: int, y: int, r: int, g: int, b: int):
+    color(screen, r, g, b)
+    box(screen, v, px, py, x, y, 2, 2)
+    box(screen, v, px, py, x + 5, y, 2, 2)
+
+func drawStrange(screen: anyptr, v: View, m: Monster, px: int, py: int):
+    if m.kind == Kind.BAT:
+        body(screen, m, 140, 100, 170)
+        tri(screen, v, px, py, 1, 6, 10, 11, 7, 16)
+        tri(screen, v, px, py, 23, 6, 14, 11, 17, 16)
+        disc(screen, v, px, py, 12, 12, 4)
+    else if m.kind == Kind.SPIDER:
+        body(screen, m, 120, 90, 120)
+        stroke(screen, v, px, py, 2, 6, 22, 20)
+        stroke(screen, v, px, py, 22, 6, 2, 20)
+        stroke(screen, v, px, py, 1, 13, 23, 13)
+        disc(screen, v, px, py, 12, 13, 6)
+        eyes(screen, v, px, py, 9, 10, 255, 60, 60)
+    else if m.kind == Kind.SKELETON:
+        body(screen, m, 235, 235, 225)
+        disc(screen, v, px, py, 12, 7, 5)
+        box(screen, v, px, py, 11, 12, 2, 10)
+        box(screen, v, px, py, 6, 13, 12, 2)
+        box(screen, v, px, py, 7, 17, 10, 2)
+        eyes(screen, v, px, py, 9, 6, 20, 20, 20)
+    else if m.kind == Kind.SLIME or m.kind == Kind.SLIMELING:
+        body(screen, m, 80, 210, 150)
+        if m.kind == Kind.SLIME:
+            disc(screen, v, px, py, 12, 14, 8)
+            box(screen, v, px, py, 3, 17, 18, 5)
+            eyes(screen, v, px, py, 9, 11, 20, 60, 40)
+        else:
+            disc(screen, v, px, py, 12, 17, 5)
+            eyes(screen, v, px, py, 9, 15, 20, 60, 40)
+    else if m.kind == Kind.BOMBER:
+        body(screen, m, 75, 75, 85)
+        disc(screen, v, px, py, 12, 14, 8)
+        color(screen, 255, 150, 40)
+        stroke(screen, v, px, py, 14, 7, 18, 2)
+        disc(screen, v, px, py, 18, 3, 2)
+        eyes(screen, v, px, py, 9, 12, 255, 90, 40)
+    else if m.kind == Kind.SHAMAN:
+        body(screen, m, 60, 160, 160)
+        tri(screen, v, px, py, 12, 3, 5, 22, 19, 22)
+        color(screen, 240, 220, 80)
+        box(screen, v, px, py, 20, 6, 2, 16)
+        disc(screen, v, px, py, 21, 5, 3)
+        eyes(screen, v, px, py, 9, 11, 255, 255, 255)
+    else if m.kind == Kind.WRAITH:
+        body(screen, m, 150, 180, 230)
+        disc(screen, v, px, py, 12, 9, 7)
+        tri(screen, v, px, py, 5, 10, 8, 23, 12, 12)
+        tri(screen, v, px, py, 9, 12, 13, 21, 16, 12)
+        tri(screen, v, px, py, 13, 12, 19, 23, 19, 10)
+        eyes(screen, v, px, py, 9, 7, 20, 20, 50)
+    else if m.kind == Kind.MAGE:
+        body(screen, m, 110, 80, 210)
+        tri(screen, v, px, py, 12, 1, 6, 10, 18, 10)
+        tri(screen, v, px, py, 12, 9, 5, 22, 19, 22)
+        color(screen, 250, 120, 30)
+        disc(screen, v, px, py, 20, 14, 3)
+    else if m.kind == Kind.TROLL:
+        body(screen, m, 90, 150, 110)
+        disc(screen, v, px, py, 12, 7, 5)
+        box(screen, v, px, py, 5, 10, 14, 11)
+        box(screen, v, px, py, 2, 11, 3, 11)
+        box(screen, v, px, py, 19, 11, 3, 11)
+        eyes(screen, v, px, py, 9, 6, 255, 230, 60)
+    else if m.kind == Kind.GOLEM:
+        body(screen, m, 140, 130, 120)
+        box(screen, v, px, py, 7, 2, 10, 7)
+        box(screen, v, px, py, 3, 9, 18, 10)
+        box(screen, v, px, py, 6, 19, 4, 4)
+        box(screen, v, px, py, 14, 19, 4, 4)
+        eyes(screen, v, px, py, 9, 4, 90, 220, 250)
+    else:
+        body(screen, m, 170, 30, 90)
+        tri(screen, v, px, py, 4, 1, 10, 8, 6, 10)
+        tri(screen, v, px, py, 20, 1, 14, 8, 18, 10)
+        disc(screen, v, px, py, 12, 11, 6)
+        box(screen, v, px, py, 8, 15, 8, 8)
+        eyes(screen, v, px, py, 9, 9, 255, 230, 60)
+
 func drawMonster(screen: anyptr, v: View, m: Monster, px: int, py: int):
     if m.kind == Kind.RAT:
         body(screen, m, 150, 135, 130)
@@ -201,14 +284,17 @@ func drawMonster(screen: anyptr, v: View, m: Monster, px: int, py: int):
         color(screen, 240, 240, 220)
         tri(screen, v, px, py, 7, 18, 9, 13, 11, 18)
         tri(screen, v, px, py, 13, 18, 15, 13, 17, 18)
-    else:
+    else if m.kind == Kind.DRAGON:
         body(screen, m, 210, 50, 40)
         tri(screen, v, px, py, 0, 2, 10, 10, 2, 17)
         tri(screen, v, px, py, 23, 2, 14, 10, 22, 17)
         disc(screen, v, px, py, 12, 13, 8)
 
+    else:
+        drawStrange(screen, v, m, px, py)
+
     color(screen, 255, 230, 60)
-    if m.kind != Kind.RAT and m.kind != Kind.ARCHER:
+    if m.kind == Kind.GOBLIN or m.kind == Kind.ORC or m.kind == Kind.DRAGON:
         box(screen, v, px, py, 9, 9, 2, 2)
         box(screen, v, px, py, 14, 9, 2, 2)
 
@@ -217,6 +303,8 @@ func drawMonster(screen: anyptr, v: View, m: Monster, px: int, py: int):
         color(screen, 255, 50, 40)
         drawScreenRect(screen, px, py, v.cell, v.cell)
         drawScreenRect(screen, px + 1, py + 1, v.cell - 2, v.cell - 2)
+        if m.kind == Kind.BOMBER:
+            drawScreenRect(screen, px - v.cell, py - v.cell, v.cell * 3, v.cell * 3)
 
     if m.hp < m.maxHp:
         color(screen, 90, 20, 20)
