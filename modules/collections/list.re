@@ -27,7 +27,29 @@ using errors.IllegalArgumentError
     println(nums.length())
 */
 
-generic struct List<T>:
+generic struct ListIterator<T> inherits Iterator<T>:
+    list: List<T>
+    index: mut int
+
+impl ListIterator<T>:
+    init(list: List<T>):
+        this.list = list
+        this.index = 0
+
+    // Checks whether another element is available
+    func hasNext() -> bool:
+        return this.index < this.list.size
+
+    // Returns the next element and advances the iterator
+    func next() -> T:
+        if not this.hasNext():
+            raise init IndexOutOfBoundsError(this.index, this.list.size)
+
+        value = this.list.items[this.index]
+        this.index++
+        return value
+
+generic struct List<T> inherits Iterable<T>:
     items: mut ptr -> T
     size: mut int
     capacity: mut int
@@ -46,6 +68,9 @@ impl List<T>:
         this.size = 0
         this.capacity = 5
         this.items = init arr -> T(this.capacity)
+
+    func iterator() -> ListIterator<T>:
+        return init ListIterator<T>(this)
 
     // Resizes the List, doubling the capacity
     func resize() -> none:
@@ -223,7 +248,7 @@ impl List<T>:
         // after an odd number of passes the result is in buf, so we copy it back
         if passes % 2 == 1:
             for k in range(n):
-                this.items[k] = src[k]S
+                this.items[k] = src[k]
     
     /*
     * Shuffles the List in place (Fisher-Yates, O(n)).
