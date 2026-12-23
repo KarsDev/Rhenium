@@ -42,12 +42,35 @@ Time Complexity:
 - clear()   : O(1)
 - toList()  : O(n)
 */
-generic struct Queue<T>:
+generic struct Queue<T> inherits Iterable<T>:
     items: mut ptr -> T
     capacity: mut int
     size: mut int
     head: mut int
     tail: mut int
+
+// Queue iterator struct
+generic struct QueueIterator<T> inherits Iterator<T>:
+    queue: Queue<T>
+    index: mut int
+
+impl QueueIterator<T>:
+    init(queue: Queue<T>):
+        this.queue = queue
+        this.index = 0
+
+    // Checks whether another element is available
+    func hasNext() -> bool:
+        return this.index < this.queue.size
+
+    // Returns the next element and advances the iterator
+    func next() -> T:
+        if not this.hasNext():
+            raise init IndexOutOfBoundsError(this.index, this.queue.size)
+
+        value = this.queue.items[this.index]
+        this.index++
+        return value
 
 impl Queue<T>:
     // Creates a queue with the specified capacity
@@ -67,6 +90,10 @@ impl Queue<T>:
         this.head = 0
         this.tail = 0
         this.items = init arr -> T(this.capacity)
+
+    // Also used by the compiler
+    func iterator() -> QueueIterator<T>:
+        return init QueueIterator<T>(this)
 
     // Expands the internal storage preserving the order
     func resize() -> none:
@@ -93,7 +120,7 @@ impl Queue<T>:
     // Removes and returns the front element
     func dequeue() -> T:
         if this.size == 0:
-            raise zero T
+            raise init IndexOutOfBoundsError(0, 0)
 
         val = this.items[this.head]
         this.head = (this.head + 1) % this.capacity

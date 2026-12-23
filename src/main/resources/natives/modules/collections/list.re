@@ -26,7 +26,12 @@ using errors.IllegalArgumentError
     println(nums.get(0))
     println(nums.length())
 */
+generic struct List<T> inherits Iterable<T>:
+    items: mut ptr -> T
+    size: mut int
+    capacity: mut int
 
+// List iterator struct
 generic struct ListIterator<T> inherits Iterator<T>:
     list: List<T>
     index: mut int
@@ -49,10 +54,6 @@ impl ListIterator<T>:
         this.index++
         return value
 
-generic struct List<T> inherits Iterable<T>:
-    items: mut ptr -> T
-    size: mut int
-    capacity: mut int
 
 impl List<T>:
     // Creates a List with a given capacity
@@ -69,6 +70,7 @@ impl List<T>:
         this.capacity = 5
         this.items = init arr -> T(this.capacity)
 
+    // Also used by the compiler
     func iterator() -> ListIterator<T>:
         return init ListIterator<T>(this)
 
