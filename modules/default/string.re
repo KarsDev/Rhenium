@@ -28,11 +28,6 @@ struct StrDynArr:
     values: ptr -> str
     size: int
 
-impl StrDynArr:
-    func length() -> int:
-        return this.size
-
-
 // Converts a byte (i8) to a string representation of its numeric value
 _Builtin global func byteToStr(b: byte) -> str = """
 entry:
